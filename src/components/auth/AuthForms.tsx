@@ -413,6 +413,8 @@ export function SignupForm() {
   );
 }
 
+const attemptedCodes = new Set<string>();
+
 export function VerifyEmailView() {
   const [status, setStatus] = useState<'checking' | 'verified' | 'error'>('checking');
   const [message, setMessage] = useState('Confirming your session...');
@@ -423,30 +425,69 @@ export function VerifyEmailView() {
       setMessage('Supabase is not configured in .env yet.');
       return;
     }
-    const supabase = getSupabaseClient();
+
     const params = new URLSearchParams(window.location.search);
+    const urlError = params.get('error_description') || params.get('error');
+    if (urlError) {
+      setStatus('error');
+      setMessage(urlError);
+      return;
+    }
+
+    const supabase = getSupabaseClient();
     const code = params.get('code');
+    let cancelled = false;
+
+    const finishSuccess = () => {
+      if (cancelled) return;
+      setStatus('verified');
+      setMessage('Signed in. Redirecting to your Treequill workspace...');
+      setTimeout(() => window.location.replace('/app'), 600);
+    };
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) finishSuccess();
+    });
 
     const run = async () => {
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) {
+      // Wait briefly for detectSessionInUrl: true to finish automatic PKCE/hash exchange
+      const firstCheck = await supabase.auth.getSession();
+      if (firstCheck.data.session) {
+        finishSuccess();
+        return;
+      }
+
+      if (code && !attemptedCodes.has(code)) {
+        attemptedCodes.add(code);
+        const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchanged.session) {
+          finishSuccess();
+          return;
+        }
+        // Re-check session in case detectSessionInUrl completed concurrently
+        const retryCheck = await supabase.auth.getSession();
+        if (retryCheck.data.session) {
+          finishSuccess();
+          return;
+        }
+        if (error && !cancelled) {
           setStatus('error');
           setMessage(toSafeErrorMessage(error));
           return;
         }
       }
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        setStatus('verified');
-        setMessage('Email verified. Redirecting to your Treequill workspace...');
-        setTimeout(() => window.location.replace('/app'), 900);
-      } else {
+
+      if (!cancelled) {
         setStatus('error');
-        setMessage('No active verification session found. Try signing in or requesting a new link.');
+        setMessage('No active verification session found. Try signing in again.');
       }
     };
+
     run();
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   return (
