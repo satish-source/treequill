@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { plantingSchema, passwordSchema, profileUpdateSchema } from '@/lib/validation/schemas';
+import { estimateAnnualCo2Range } from '@/lib/carbon';
+import { buildPlantingsCsv } from '@/lib/csv';
+import { toSafeErrorMessage } from '@/lib/errors';
+import { SPECIES_GUIDES } from '@/data/species-guides';
+
+describe('Validation, carbon math, CSV, and species catalog', () => {
+  it('enforces strong password complexity rules', () => {
+    expect(passwordSchema.safeParse('short').success).toBe(false);
+    expect(passwordSchema.safeParse('alllowercase12').success).toBe(false);
+    expect(passwordSchema.safeParse('NoNumberHereAtAll').success).toBe(false);
+    expect(passwordSchema.safeParse('Treequill2026!').success).toBe(true);
+  });
+
+  it('requires either catalog speciesId or customSpeciesName on planting records', () => {
+    const missingSpecies = plantingSchema.safeParse({
+      condition: 'sapling',
+      purpose: 'shade_cooling',
+      treesCount: 3,
+      plantingDate: '2026-12-01',
+      latitude: 12.97,
+      longitude: 77.59
+    });
+    expect(missingSpecies.success).toBe(false);
+
+    const withCustom = plantingSchema.safeParse({
+      customSpeciesName: 'Wild Fig',
+      condition: 'sapling',
+      purpose: 'wildlife_habitat',
+      treesCount: 3,
+      plantingDate: '2026-12-01',
+      latitude: 12.97,
+      longitude: 77.59
+    });
+    expect(withCustom.success).toBe(true);
+  });
+
+  it('validates public profile usernames strictly', () => {
+    expect(
+      profileUpdateSchema.safeParse({
+        username: 'Bad Name!',
+        displayName: 'Alice',
+        isProfilePublic: true
+      }).success
+    ).toBe(false);
+
+    expect(
+      profileUpdateSchema.safeParse({
+        username: 'alice_forest',
+        displayName: 'Alice',
+        isProfilePublic: true
+      }).success
+    ).toBe(true);
+  });
+
+  it('weights CO2 estimates conservatively by growth stage and includes disclaimer', () => {
+    const seedling = estimateAnnualCo2Range(10, 'seedling', 10, 20);
+    const mature = estimateAnnualCo2Range(10, 'mature_tree', 10, 20);
+    expect(seedling.lowKgPerYear).toBeLessThan(mature.lowKgPerYear);
+    expect(seedling.disclaimer.toLowerCase()).toContain('not a verified carbon offset');
+  });
+
+  it('neutralizes CSV spreadsheet formula prefixes', () => {
+    const csv = buildPlantingsCsv([
+      {
+        id: '1',
+        user_id: 'u1',
+        organization_id: null,
+        species_id: null,
+        custom_species_name: '=CMD("evil")',
+        condition: 'sapling',
+        purpose: 'shade_cooling',
+        trees_count: 2,
+        planting_date: '2026-12-01',
+        latitude: 12.0,
+        longitude: 77.0,
+        location_name: '+SiteA',
+        notes: null,
+        is_public: false,
+        client_mutation_id: null,
+        deleted_at: null,
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z'
+      }
+    ]);
+    expect(csv).toContain("'=CMD");
+    expect(csv).toContain("'+SiteA");
+  });
+
+  it('never leaks raw internal Postgres messages to clients', () => {
+    const msg = toSafeErrorMessage({ message: 'syntax error at or near SELECT * FROM auth.users' });
+    expect(msg).not.toContain('auth.users');
+    expect(toSafeErrorMessage({ message: 'PLAN_LIMIT_EXCEEDED: Free plan cap reached' })).toContain('Free plan cap');
+  });
+
+  it('ships 30 distinct species guides with <= 48 char SEO titles and <= 155 char descriptions', () => {
+    expect(SPECIES_GUIDES).toHaveLength(30);
+    const slugs = new Set(SPECIES_GUIDES.map((s) => s.slug));
+    expect(slugs.size).toBe(30);
+    for (const sp of SPECIES_GUIDES) {
+      expect(sp.seoTitle.length).toBeLessThanOrEqual(48);
+      expect(sp.metaDescription.length).toBeLessThanOrEqual(155);
+      expect(sp.howToPlant.length).toBeGreaterThanOrEqual(4);
+      expect(sp.faqs.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

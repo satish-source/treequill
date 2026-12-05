@@ -1,0 +1,193 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import BrandMark from '@/components/BrandMark.astro';
+import { CookieBanner } from '@/components/layout/CookieBanner';
+import { siteConfig } from '@/config/site';
+
+interface Props {
+  title: string;
+  description: string;
+  pathname: string;
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  publishedTime?: string;
+  modifiedTime?: string;
+  includeBaseSchemas?: boolean;
+}
+
+const props = Astro.props;
+---
+
+<BaseLayout {...props}>
+  <slot name="head" slot="head" />
+
+  <header class="border-b border-[var(--border-color)] bg-[var(--bg-page)]/95 backdrop-blur-sm sticky top-0 z-40">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <a href="/" class="inline-flex items-center focus-visible:rounded-md" aria-label={siteConfig.fullTitle}>
+        <BrandMark />
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--text-secondary)]">
+        {siteConfig.nav.map((item) => (
+          <a href={item.href} class="transition-colors hover:text-[var(--text-primary)]">
+            {item.label}
+          </a>
+        ))}
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          aria-label="Toggle color theme"
+          class="rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+        >
+          Theme
+        </button>
+        <a
+          href="/login"
+          class="hidden sm:inline-block text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2 py-1.5"
+        >
+          Log in
+        </a>
+        <a
+          href="/signup"
+          class="rounded-md bg-[#163020] dark:bg-[#52b788] px-4 py-2 text-sm font-semibold text-white dark:text-[#0f1a13] hover:bg-[#0f2417] dark:hover:bg-[#74c69d] transition-colors"
+        >
+          Start tracking
+        </a>
+
+        <!-- Zero-JS accessible mobile navigation -->
+        <details class="relative md:hidden">
+          <summary class="list-none cursor-pointer rounded-md border border-[var(--border-color)] px-2.5 py-1.5 text-xs font-semibold">
+            Menu
+          </summary>
+          <div class="absolute right-0 mt-2 w-56 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 shadow-lg z-50">
+            <ul class="space-y-1 text-sm">
+              {siteConfig.nav.map((item) => (
+                <li>
+                  <a href={item.href} class="block rounded px-2.5 py-1.5 hover:bg-[var(--bg-subtle)]">
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+              <li class="border-t border-[var(--border-color)] pt-1 mt-1">
+                <a href="/sponsor" class="block rounded px-2.5 py-1.5 hover:bg-[var(--bg-subtle)]">
+                  Sponsor a tree
+                </a>
+              </li>
+              <li>
+                <a href="/login" class="block rounded px-2.5 py-1.5 font-semibold hover:bg-[var(--bg-subtle)]">
+                  Log in
+                </a>
+              </li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="flex-1">
+    <slot />
+  </main>
+
+  <footer class="border-t border-[var(--border-color)] bg-[var(--bg-subtle)] mt-20">
+    <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="grid gap-10 md:grid-cols-4">
+        <div class="space-y-3">
+          <BrandMark />
+          <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {siteConfig.tagline}
+          </p>
+          <p class="text-xs text-[var(--text-secondary)]">
+            Support: <a href={`mailto:${siteConfig.emails.support}`} class="underline underline-offset-4">{siteConfig.emails.support}</a>
+          </p>
+        </div>
+
+        <div>
+          <h2 class="font-sans text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-3">
+            Product
+          </h2>
+          <ul class="space-y-2 text-sm">
+            {siteConfig.footer.product.map((item) => (
+              <li>
+                <a href={item.href} class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a href="/sponsor" class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                Sponsor a tree
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="font-sans text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-3">
+            Company
+          </h2>
+          <ul class="space-y-2 text-sm">
+            {siteConfig.footer.company.map((item) => (
+              <li>
+                <a href={item.href} class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <a href="/leaderboard" class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                Public leaderboard
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="font-sans text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-3">
+            Legal & Trust
+          </h2>
+          <ul class="space-y-2 text-sm">
+            {siteConfig.footer.legal.map((item) => (
+              <li>
+                <a href={item.href} class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-10 border-t border-[var(--border-color)] pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+        <p>&copy; {new Date().getFullYear()} {siteConfig.brandName}. All rights reserved.</p>
+        <p>Environmental figures shown in {siteConfig.brandName} are species-stage estimates, not certified carbon offsets.</p>
+      </div>
+    </div>
+  </footer>
+
+  <CookieBanner client:idle />
+
+  <script is:inline>
+    (() => {
+      const btn = document.getElementById('theme-toggle-btn');
+      if (!btn) return;
+      const syncLabel = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        btn.textContent = isDark ? 'Light mode' : 'Dark mode';
+      };
+      syncLabel();
+      btn.addEventListener('click', () => {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          localStorage.setItem('treequill-theme', nextDark ? 'dark' : 'light');
+        } catch {}
+        syncLabel();
+      });
+    })();
+  </script>
+</BaseLayout>

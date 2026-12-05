@@ -1,0 +1,34 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { siteConfig } from '@/config/site';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Privacy Policy')}
+  description="How Treequill collects, stores, secures, exports, and deletes your planting and account data."
+  pathname="/privacy"
+>
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Privacy Policy', href: '/privacy' }]} />
+    <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Privacy Policy</h1>
+    <p>Last updated: [REPLACE: Date]</p>
+    <p>
+      Data Controller: [REPLACE: Your Full Name or Legal Business Name & Mailing Address]. Privacy inquiries:{' '}
+      <a href={`mailto:${siteConfig.emails.privacy}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.privacy}</a>.
+    </p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">1. Data we store</h2>
+    <p>
+      We store the account email, profile name, planting records (species, counts, coordinates, notes), growth check-ins, reminders, and photos you explicitly submit.
+    </p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">2. Photo privacy & RLS isolation</h2>
+    <p>
+      Uploaded planting photos are re-encoded in your browser to strip EXIF metadata before upload. Database rows are protected by PostgreSQL Row Level Security so only you (and organization teammates you join) can access private records.
+    </p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">3. Export & deletion rights</h2>
+    <p>
+      You can export a complete JSON archive of your data or permanently delete your account and stored photos directly inside Account Settings.
+    </p>
+  </article>
+</MarketingLayout>

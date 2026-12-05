@@ -1,0 +1,28 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { siteConfig } from '@/config/site';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Refund Policy')}
+  description="Treequill trial, cancellation, and refund rules for Pro, Team, and sponsorship orders."
+  pathname="/refund-policy"
+>
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Refund Policy', href: '/refund-policy' }]} />
+    <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Refund Policy</h1>
+    <p>
+      Pro and Team subscriptions include a 14-day trial so you can evaluate every feature before being billed. You may cancel anytime in Billing via the Stripe Customer Portal.
+    </p>
+    <p>
+      If you were charged unexpectedly within 14 days of a new billing cycle or experienced a billing error, email{' '}
+      <a href={`mailto:${siteConfig.emails.support}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.support}</a>{' '}
+      within 14 days for a full review and refund where applicable.
+    </p>
+    <p>
+      Sponsor-a-tree contributions routed to verified partner nurseries are non-refundable once seedlings have been allocated or planted, except in cases of duplicate charges or verified partner cancellation.
+    </p>
+  </article>
+</MarketingLayout>

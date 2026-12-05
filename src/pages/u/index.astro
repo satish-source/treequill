@@ -1,0 +1,17 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import { PublicProfileView } from '@/components/community/CommunityViews';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Public Impact Profile')}
+  description="Opt-in public tree planting profile on Treequill."
+  pathname="/u"
+  noindex={true}
+>
+  <section class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6">
+    <h1 class="font-serif-display text-3xl font-bold">Public Impact Profile</h1>
+    <PublicProfileView client:only="react" />
+  </section>
+</MarketingLayout>

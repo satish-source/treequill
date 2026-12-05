@@ -1,0 +1,288 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { LiveCounters } from '@/components/marketing/LiveCounters';
+import { siteConfig } from '@/config/site';
+import { faqSchema, softwareApplicationSchema } from '@/lib/seo';
+
+const homeFaqs = [
+  {
+    question: 'What does Treequill cost to start?',
+    answer:
+      'You can start for free with up to 25 active trees, map logging, and basic breakdown charts. Paid Pro and Team plans include a 14-day trial for unlimited trees, photos, growth check-ins, and PDF reports.'
+  },
+  {
+    question: 'Does Treequill issue certified carbon offset credits?',
+    answer:
+      'No. Treequill records real planting sites, species, photos, and follow-up survival counts. Any CO2 figure displayed is an estimated annual range weighted by plant stage and is never sold as a verified carbon offset.'
+  },
+  {
+    question: 'Can schools, NGOs, and companies manage shared drives?',
+    answer:
+      'Yes. On the Team plan you can create an organization, invite members by email with owner, admin, or member roles, track shared challenges, and export branded PDF impact reports.'
+  },
+  {
+    question: 'Can I export or delete my planting records?',
+    answer:
+      'Yes. You can export your full account records in JSON at any time from Settings, export CSV logs on Pro or Team plans, or permanently delete your account and stored photos.'
+  }
+];
+---
+
+<MarketingLayout
+  title={siteConfig.fullTitle}
+  description={siteConfig.description}
+  pathname="/"
+  includeBaseSchemas={true}
+>
+  <JsonLd data={[softwareApplicationSchema(), faqSchema(homeFaqs)]} slot="head" />
+
+  <!-- Hero Section -->
+  <section class="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-24">
+    <div class="grid gap-12 lg:grid-cols-12 lg:items-center">
+      <div class="lg:col-span-7 space-y-6">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+          {siteConfig.brandName}
+        </p>
+        <h1 class="font-serif-display text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-6xl leading-[1.08]">
+          {siteConfig.tagline}
+        </h1>
+        <p class="max-w-xl text-lg leading-relaxed text-[var(--text-secondary)]">
+          Log exact planting locations, track survival check-ins across seasons, and create clear records for households, schools, NGOs, and teams.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-4">
+          <a
+            href="/signup"
+            class="rounded-md bg-[#163020] dark:bg-[#52b788] px-6 py-3 text-sm font-semibold text-white dark:text-[#0f1a13] hover:bg-[#0f2417] dark:hover:bg-[#74c69d] transition-colors"
+          >
+            Start tracking free
+          </a>
+          <a
+            href="/how-it-works"
+            class="rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+          >
+            See how it works
+          </a>
+        </div>
+
+        <div class="pt-2">
+          <LiveCounters client:idle initialSpeciesCount={30} />
+          <p class="mt-2 text-xs text-[var(--text-secondary)]">
+            Counts update directly from the live Treequill database.
+          </p>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <figure class="overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]">
+          <img
+            src="/images/placeholders/hero-planting.webp"
+            alt="Field planting record preview slot for Treequill"
+            width="1200"
+            height="800"
+            class="w-full h-auto object-cover"
+          />
+          <figcaption class="px-4 py-2.5 text-xs text-[var(--text-secondary)] border-t border-[var(--border-color)]">
+            Photo slot: add your field planting photo to /public/images/original.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works (staggered editorial layout) -->
+  <section class="border-y border-[var(--border-color)] bg-[var(--bg-subtle)] py-16 lg:py-24">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="max-w-2xl">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-warm)]">Workflow</p>
+        <h2 class="mt-2 font-serif-display text-3xl font-bold sm:text-4xl">
+          From day-one sapling to five-year canopy
+        </h2>
+        <p class="mt-3 text-base text-[var(--text-secondary)]">
+          Most planting drives stop counting the day a shovel hits the soil. Treequill keeps the site map, care schedule, and survival history in one place.
+        </p>
+      </div>
+
+      <ol class="mt-12 space-y-8">
+        <li class="grid gap-6 border-t border-[var(--border-color)] pt-6 md:grid-cols-12">
+          <span class="md:col-span-2 font-serif-display text-3xl font-bold text-[var(--accent-secondary)]">01</span>
+          <div class="md:col-span-4">
+            <h3 class="font-serif-display text-xl font-bold">Record the site</h3>
+          </div>
+          <p class="md:col-span-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+            Pin coordinates on the map or use phone GPS, choose from 30 regional and global species (or add your own), and note planting stage, quantity, and soil notes—even offline.
+          </p>
+        </li>
+        <li class="grid gap-6 border-t border-[var(--border-color)] pt-6 md:grid-cols-12">
+          <span class="md:col-span-2 font-serif-display text-3xl font-bold text-[var(--accent-secondary)]">02</span>
+          <div class="md:col-span-4">
+            <h3 class="font-serif-display text-xl font-bold">Follow growth and care</h3>
+          </div>
+          <p class="md:col-span-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+            Schedule watering or check-up reminders by email, log survival counts and height over time, and attach field photos with location metadata stripped for privacy.
+          </p>
+        </li>
+        <li class="grid gap-6 border-t border-[var(--border-color)] pt-6 md:grid-cols-12">
+          <span class="md:col-span-2 font-serif-display text-3xl font-bold text-[var(--accent-secondary)]">03</span>
+          <div class="md:col-span-4">
+            <h3 class="font-serif-display text-xl font-bold">Share verified records</h3>
+          </div>
+          <p class="md:col-span-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+            Export CSV datasets, generate PDF certificates with scannable verification links, or publish an opt-in impact page for donors, schools, or local community groups.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Audience split (non-uniform layout) -->
+  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+    <div class="grid gap-12 lg:grid-cols-12">
+      <div class="lg:col-span-5 space-y-4">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">Who uses Treequill</p>
+        <h2 class="font-serif-display text-3xl font-bold">Built for one yard or a district drive</h2>
+        <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+          Every account starts free. When your school, NGO, or team needs shared access, role permissions keep each organization's data isolated.
+        </p>
+        <div class="pt-2 flex flex-wrap gap-3 text-sm font-semibold">
+          <a href="/guides/school-tree-planting-guide" class="text-[var(--accent-secondary)] underline underline-offset-4">
+            School planting guide
+          </a>
+          <a href="/guides/ngo-reforestation-tracking" class="text-[var(--accent-secondary)] underline underline-offset-4">
+            NGO tracking guide
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 divide-y divide-[var(--border-color)] border-y border-[var(--border-color)]">
+        <div class="py-5">
+          <h3 class="font-serif-display text-lg font-bold">Individuals and gardeners</h3>
+          <p class="mt-1 text-sm text-[var(--text-secondary)]">
+            Keep a permanent log of backyard fruit, shade, and native trees with watering schedules and season-by-season notes.
+          </p>
+        </div>
+        <div class="py-5">
+          <h3 class="font-serif-display text-lg font-bold">Schools and student eco-clubs</h3>
+          <p class="mt-1 text-sm text-[var(--text-secondary)]">
+            Turn campus drives into multi-year biology logs where classes track sapling height and issue participation certificates.
+          </p>
+        </div>
+        <div class="py-5">
+          <h3 class="font-serif-display text-lg font-bold">NGOs and community nurseries</h3>
+          <p class="mt-1 text-sm text-[var(--text-secondary)]">
+            Track survival rates across districts, organize team challenges, and produce branded PDF reports for sponsors.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Species guides preview -->
+  <section class="border-t border-[var(--border-color)] bg-[var(--bg-subtle)] py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div class="max-w-2xl">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">Field Reference</p>
+        <h2 class="mt-2 font-serif-display text-3xl font-bold">Practical guides for 30 tree species</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)]">
+          Step-by-step planting instructions, soil and watering needs, common pests, and seasonal care calendars—from Neem and Moringa to White Oak and Red Mangrove.
+        </p>
+      </div>
+      <a
+        href="/trees"
+        class="shrink-0 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-5 py-2.5 text-sm font-semibold hover:bg-[var(--bg-page)]"
+      >
+        Browse all 30 species
+      </a>
+    </div>
+  </section>
+
+  <!-- Pricing overview -->
+  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">Pricing</p>
+        <h2 class="mt-2 font-serif-display text-3xl font-bold">Simple, transparent plans</h2>
+      </div>
+      <a href="/pricing" class="text-sm font-semibold text-[var(--accent-secondary)] underline underline-offset-4">
+        Compare full plan limits
+      </a>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-3">
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 space-y-3">
+        <h3 class="font-serif-display text-xl font-bold">Free</h3>
+        <p class="text-3xl font-bold">$0</p>
+        <p class="text-sm text-[var(--text-secondary)]">{siteConfig.plans.free.summary}</p>
+        <ul class="pt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
+          <li>• Up to 25 active trees</li>
+          <li>• Interactive site map</li>
+          <li>• 3 in-app reminders</li>
+        </ul>
+      </div>
+
+      <div class="rounded-xl border-2 border-[#2E6F40] bg-[var(--bg-surface)] p-6 space-y-3">
+        <h3 class="font-serif-display text-xl font-bold">Pro</h3>
+        <p class="text-3xl font-bold">
+          ${siteConfig.plans.pro.monthlyUsd}<span class="text-sm font-normal text-[var(--text-secondary)]">/month</span>
+        </p>
+        <p class="text-sm text-[var(--text-secondary)]">{siteConfig.plans.pro.summary}</p>
+        <ul class="pt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
+          <li>• Unlimited trees & custom species</li>
+          <li>• Photos & growth check-in timeline</li>
+          <li>• Email reminders, CSV & PDF certificates</li>
+        </ul>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 space-y-3">
+        <h3 class="font-serif-display text-xl font-bold">Team</h3>
+        <p class="text-3xl font-bold">
+          ${siteConfig.plans.team.monthlyUsd}<span class="text-sm font-normal text-[var(--text-secondary)]">/month</span>
+        </p>
+        <p class="text-sm text-[var(--text-secondary)]">{siteConfig.plans.team.summary}</p>
+        <ul class="pt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
+          <li>• 5 team seats included</li>
+          <li>• Role-based org workspace</li>
+          <li>• Challenges & branded PDF reports</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Visible FAQ matching FAQPage schema -->
+  <section class="border-t border-[var(--border-color)] bg-[var(--bg-subtle)] py-16">
+    <div class="mx-auto max-w-4xl px-4 sm:px-6">
+      <h2 class="font-serif-display text-3xl font-bold mb-8">Frequently asked questions</h2>
+      <dl class="space-y-6">
+        {homeFaqs.map((item) => (
+          <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+            <dt class="font-serif-display text-lg font-bold text-[var(--text-primary)]">{item.question}</dt>
+            <dd class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{item.answer}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <!-- Bottom CTA -->
+  <section class="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6">
+    <h2 class="font-serif-display text-3xl font-bold">Start your first planting record today</h2>
+    <p class="mt-3 text-base text-[var(--text-secondary)]">
+      Free for your first 25 trees. No credit card required.
+    </p>
+    <div class="mt-6 flex justify-center gap-4">
+      <a
+        href="/signup"
+        class="rounded-md bg-[#163020] dark:bg-[#52b788] px-6 py-3 text-sm font-semibold text-white dark:text-[#0f1a13]"
+      >
+        Create free account
+      </a>
+      <a
+        href="/methodology"
+        class="rounded-md border border-[var(--border-color)] px-6 py-3 text-sm font-semibold"
+      >
+        Read methodology
+      </a>
+    </div>
+  </section>
+</MarketingLayout>

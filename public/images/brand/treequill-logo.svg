@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none" role="img" aria-label="Treequill emblem">
+  <rect width="40" height="40" rx="10" fill="#163020" />
+  <!-- Combined botanical leaf and quill nib silhouette -->
+  <path d="M29 9C20.5 9.5 14 15.2 12.2 23.2C11.6 25.9 10.2 28.4 8.5 30.5L10.3 32C12.2 29.8 13.7 27.4 14.5 24.7C20.8 25.6 27.6 20.5 29 9Z" fill="#74C69D" />
+  <path d="M13.5 25.5C17.2 21.5 21.8 16.8 26.8 11.8" stroke="#163020" stroke-width="1.8" stroke-linecap="round" />
+  <circle cx="19.5" cy="18.8" r="1.4" fill="#163020" />
+</svg>

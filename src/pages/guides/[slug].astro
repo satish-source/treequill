@@ -1,0 +1,82 @@
+---
+import { getCollection, render } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { getSpeciesBySlug, type SpeciesGuide } from '@/data/species-guides';
+import { articleSchema, formatPageTitle } from '@/lib/seo';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('guides');
+  return entries.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry }
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const pathname = `/guides/${entry.slug}`;
+const relatedSpecies = entry.data.relatedSpeciesSlugs
+  .map((s) => getSpeciesBySlug(s))
+  .filter((item): item is SpeciesGuide => Boolean(item));
+---
+
+<MarketingLayout
+  title={formatPageTitle(entry.data.seoTitle)}
+  description={entry.data.description}
+  pathname={pathname}
+  ogType="article"
+>
+  <JsonLd
+    data={articleSchema({
+      title: entry.data.title,
+      description: entry.data.description,
+      pathname,
+      imagePath: '/images/brand/og-default.png',
+      publishedAt: entry.data.updatedAt,
+      updatedAt: entry.data.updatedAt,
+      authorName: 'Treequill Editorial Team',
+      type: 'Article'
+    })}
+    slot="head"
+  />
+
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs
+      items={[
+        { name: 'Home', href: '/' },
+        { name: 'Planting guides', href: '/guides' },
+        { name: entry.data.title, href: pathname }
+      ]}
+    />
+
+    <header class="space-y-3 border-b border-[var(--border-color)] pb-6">
+      <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-secondary)]">
+        Audience: {entry.data.audience}
+      </p>
+      <h1 class="font-serif-display text-4xl font-bold">{entry.data.title}</h1>
+      <p class="text-base text-[var(--text-secondary)]">{entry.data.description}</p>
+    </header>
+
+    <div class="space-y-5 text-base leading-relaxed text-[var(--text-secondary)] [&_h2]:font-serif-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-[var(--text-primary)] [&_h2]:pt-4 [&_strong]:text-[var(--text-primary)] [&_ul]:list-disc [&_ul]:pl-5">
+      <Content />
+    </div>
+
+    {relatedSpecies.length > 0 && (
+      <section class="border-t border-[var(--border-color)] pt-6 space-y-3">
+        <h2 class="font-serif-display text-xl font-bold">Matching species guides</h2>
+        <div class="flex flex-wrap gap-3 text-sm">
+          {relatedSpecies.map((sp) => (
+            <a
+              href={`/trees/${sp.slug}`}
+              class="rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 font-medium hover:border-[#2E6F40]"
+            >
+              {sp.commonName}
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+</MarketingLayout>

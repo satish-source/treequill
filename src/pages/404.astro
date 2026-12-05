@@ -1,0 +1,35 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Page Not Found')}
+  description="The page you requested on Treequill could not be found. Browse planting guides or return to the homepage."
+  pathname="/404"
+  noindex={true}
+>
+  <section class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6">
+    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-warm)]">404</p>
+    <h1 class="mt-3 font-serif-display text-4xl font-bold text-[var(--text-primary)]">
+      This page is not in the grove
+    </h1>
+    <p class="mt-4 text-base text-[var(--text-secondary)]">
+      The link may have moved or the address may contain a typo.
+    </p>
+    <div class="mt-8 flex justify-center gap-4">
+      <a
+        href="/"
+        class="rounded-md bg-[#163020] dark:bg-[#52b788] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#0f1a13]"
+      >
+        Back to home
+      </a>
+      <a
+        href="/trees"
+        class="rounded-md border border-[var(--border-color)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)]"
+      >
+        Species guides
+      </a>
+    </div>
+  </section>
+</MarketingLayout>

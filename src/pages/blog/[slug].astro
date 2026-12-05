@@ -1,0 +1,97 @@
+---
+import { getCollection, render } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { categoryToSlug } from '@/lib/blog';
+import { articleSchema, formatPageTitle } from '@/lib/seo';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post, allPosts: posts }
+  }));
+}
+
+const { post, allPosts } = Astro.props;
+const { Content } = await render(post);
+const pathname = `/blog/${post.slug}`;
+const relatedPosts = allPosts.filter((p) => post.data.relatedSlugs.includes(p.slug));
+---
+
+<MarketingLayout
+  title={formatPageTitle(post.data.seoTitle)}
+  description={post.data.description}
+  pathname={pathname}
+  ogType="article"
+  publishedTime={post.data.publishedAt}
+  modifiedTime={post.data.updatedAt}
+>
+  <JsonLd
+    data={articleSchema({
+      title: post.data.title,
+      description: post.data.description,
+      pathname,
+      imagePath: '/images/brand/og-default.png',
+      publishedAt: post.data.publishedAt,
+      updatedAt: post.data.updatedAt,
+      authorName: post.data.authorName,
+      type: 'BlogPosting'
+    })}
+    slot="head"
+  />
+
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs
+      items={[
+        { name: 'Home', href: '/' },
+        { name: 'Blog', href: '/blog' },
+        { name: post.data.title, href: pathname }
+      ]}
+    />
+
+    <header class="space-y-3 border-b border-[var(--border-color)] pb-6">
+      <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
+        <a
+          href={`/blog/category/${categoryToSlug(post.data.category)}`}
+          class="font-semibold text-[var(--accent-secondary)] underline"
+        >
+          {post.data.category}
+        </a>
+        <span>•</span>
+        <span>Published {post.data.publishedAt}</span>
+        <span>•</span>
+        <span>Updated {post.data.updatedAt}</span>
+        <span>•</span>
+        <span>{post.data.readingMinutes} min read</span>
+      </div>
+      <h1 class="font-serif-display text-4xl font-bold leading-tight">{post.data.title}</h1>
+      <p class="text-base text-[var(--text-secondary)]">{post.data.description}</p>
+    </header>
+
+    <div class="space-y-5 text-base leading-relaxed text-[var(--text-secondary)] [&_h2]:font-serif-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-[var(--text-primary)] [&_h2]:pt-4 [&_strong]:text-[var(--text-primary)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[var(--accent-secondary)] [&_a]:underline">
+      <Content />
+    </div>
+
+    <aside class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-5 text-sm">
+      <p class="font-semibold text-[var(--text-primary)]">Author: {post.data.authorName}</p>
+      <p class="mt-1 text-xs text-[var(--text-secondary)]">{post.data.authorBio}</p>
+    </aside>
+
+    {relatedPosts.length > 0 && (
+      <section class="border-t border-[var(--border-color)] pt-6 space-y-3">
+        <h2 class="font-serif-display text-xl font-bold">Related articles</h2>
+        <ul class="space-y-2 text-sm">
+          {relatedPosts.map((rel) => (
+            <li>
+              <a href={`/blog/${rel.slug}`} class="text-[var(--accent-secondary)] underline">
+                {rel.data.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </article>
+</MarketingLayout>

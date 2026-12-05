@@ -1,0 +1,39 @@
+---
+import { getCollection, render } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { formatPageTitle } from '@/lib/seo';
+
+const entries = (await getCollection('changelog')).sort(
+  (a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime()
+);
+const rendered = await Promise.all(
+  entries.map(async (entry) => ({ entry, rendered: await render(entry) }))
+);
+---
+
+<MarketingLayout
+  title={formatPageTitle('Changelog')}
+  description="Release notes, security improvements, and product updates for Treequill."
+  pathname="/changelog"
+>
+  <section class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Changelog', href: '/changelog' }]} />
+    <h1 class="font-serif-display text-4xl font-bold">Changelog</h1>
+
+    <div class="space-y-8">
+      {rendered.map(({ entry, rendered: { Content } }) => (
+        <article class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 space-y-3">
+          <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+            <span class="font-semibold text-[var(--accent-secondary)]">v{entry.data.version}</span>
+            <time datetime={entry.data.date}>{entry.data.date}</time>
+          </div>
+          <h2 class="font-serif-display text-2xl font-bold">{entry.data.title}</h2>
+          <div class="text-sm text-[var(--text-secondary)] space-y-2 [&_ul]:list-disc [&_ul]:pl-5">
+            <Content />
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+</MarketingLayout>

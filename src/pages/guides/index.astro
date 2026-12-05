@@ -1,0 +1,40 @@
+---
+import { getCollection } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { formatPageTitle } from '@/lib/seo';
+
+const guides = await getCollection('guides');
+---
+
+<MarketingLayout
+  title={formatPageTitle('Tree Planting Guides')}
+  description="Goal and region-based tree planting guides for schools, NGOs, company teams, urban streets, monsoon tropics, and temperate zones."
+  pathname="/guides"
+>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-10">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Planting guides', href: '/guides' }]} />
+
+    <header class="max-w-2xl space-y-3">
+      <h1 class="font-serif-display text-4xl font-bold">Planting guides by goal and region</h1>
+      <p class="text-base text-[var(--text-secondary)]">
+        Practical checklists tailored to schools, non-profits, neighborhoods, and seasonal climates.
+      </p>
+    </header>
+
+    <div class="grid gap-6 md:grid-cols-2">
+      {guides.map((guide) => (
+        <a
+          href={`/guides/${guide.slug}`}
+          class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 hover:border-[#2E6F40] transition-colors block"
+        >
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-secondary)]">
+            {guide.data.audience}
+          </p>
+          <h2 class="mt-2 font-serif-display text-xl font-bold">{guide.data.title}</h2>
+          <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.data.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</MarketingLayout>

@@ -1,0 +1,74 @@
+---
+import '@/styles/global.css';
+import SeoHead from '@/components/seo/SeoHead.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { organizationSchema, webSiteSchema } from '@/lib/seo';
+
+interface Props {
+  title: string;
+  description: string;
+  pathname: string;
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  publishedTime?: string;
+  modifiedTime?: string;
+  includeBaseSchemas?: boolean;
+}
+
+const {
+  title,
+  description,
+  pathname,
+  ogImage,
+  ogType = 'website',
+  noindex = false,
+  publishedTime,
+  modifiedTime,
+  includeBaseSchemas = false
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" class="antialiased">
+  <head>
+    <SeoHead
+      title={title}
+      description={description}
+      pathname={pathname}
+      ogImage={ogImage}
+      ogType={ogType}
+      noindex={noindex}
+      publishedTime={publishedTime}
+      modifiedTime={modifiedTime}
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('treequill-theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+          if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+              navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+          }
+        } catch {}
+      })();
+    </script>
+    {includeBaseSchemas && <JsonLd data={[organizationSchema(), webSiteSchema()]} />}
+    <slot name="head" />
+  </head>
+  <body class="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)] selection:bg-[#2E6F40]/20">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-[var(--accent-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+    >
+      Skip to main content
+    </a>
+    <slot />
+  </body>
+</html>

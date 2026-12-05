@@ -1,0 +1,7 @@
+# Canonical host redirect (uncomment and update domain once live on Cloudflare Pages / Netlify)
+# https://www.treequill.com/* https://treequill.com/:splat 301!
+
+# Client-rendered SPA rewrites (preserve clean paths without server)
+/u/*      /u/index.html      200
+/verify/* /verify/index.html 200
+/app/*    /app/index.html    200

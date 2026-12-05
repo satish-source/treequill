@@ -1,0 +1,62 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { faqSchema, formatPageTitle } from '@/lib/seo';
+
+const faqs = [
+  {
+    question: 'Who is Treequill designed for?',
+    answer:
+      'Treequill is built for individual gardeners, schools, local nurseries, non-profits, and company volunteer drives who want reliable planting logs and survival follow-ups.'
+  },
+  {
+    question: 'Can I record plantings offline in rural areas?',
+    answer:
+      'Yes. Install Treequill as a mobile web app and add plantings even without internet access. Records queue locally in IndexedDB and sync safely once you are back online.'
+  },
+  {
+    question: 'Are my planting coordinates public?',
+    answer:
+      'No. All plantings and profiles default to private. Only records you explicitly mark public—and profiles where you opt in—appear on public profile pages.'
+  },
+  {
+    question: 'Does Treequill strip GPS metadata from uploaded photos?',
+    answer:
+      'Yes. Photos are re-encoded in your browser on an HTML canvas before upload, stripping raw phone EXIF GPS tags automatically.'
+  },
+  {
+    question: 'How do organizations and roles work?',
+    answer:
+      'On the Team plan, an owner can create an organization, invite members by email, assign owner, admin, or member roles, run shared tree goals, and export branded PDF reports.'
+  }
+];
+---
+
+<MarketingLayout
+  title={formatPageTitle('Frequently Asked Questions')}
+  description="Answers to common questions about Treequill accounts, offline tracking, privacy, teams, and billing."
+  pathname="/faq"
+>
+  <JsonLd data={faqSchema(faqs)} slot="head" />
+
+  <section class="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'FAQ', href: '/faq' }]} />
+
+    <div>
+      <h1 class="font-serif-display text-4xl font-bold">Frequently asked questions</h1>
+      <p class="mt-2 text-base text-[var(--text-secondary)]">
+        Plain answers on how Treequill stores your records, handles privacy, and bills plans.
+      </p>
+    </div>
+
+    <dl class="space-y-4">
+      {faqs.map((item) => (
+        <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+          <dt class="font-serif-display text-lg font-bold">{item.question}</dt>
+          <dd class="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">{item.answer}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</MarketingLayout>

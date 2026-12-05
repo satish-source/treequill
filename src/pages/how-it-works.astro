@@ -1,0 +1,54 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('How Treequill Works')}
+  description="See how Treequill records tree coordinates, schedules watering reminders, tracks survival check-ins, and exports reports."
+  pathname="/how-it-works"
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'How it works', href: '/how-it-works' }]} />
+
+    <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">
+      How Treequill works
+    </h1>
+    <p class="mt-4 text-lg text-[var(--text-secondary)] leading-relaxed">
+      Treequill connects field planting notes, map coordinates, follow-up care reminders, and long-term survival tracking into one simple workspace.
+    </p>
+
+    <div class="mt-12 space-y-10">
+      <section class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+        <h2 class="font-serif-display text-2xl font-bold">1. Log every planting with exact site data</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+          Pick a species from the catalog or add your own custom species, select the planting stage (seed, seedling, sapling, young tree), and pin the location on an interactive map or via phone GPS. Even if you lose mobile reception at a rural site, Treequill queues new entries locally in your browser and syncs them once you reconnect.
+        </p>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+        <h2 class="font-serif-display text-2xl font-bold">2. Keep trees alive through year one</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+          Schedule recurring watering, pruning, or survival check-up reminders. On Pro and Team plans, Treequill sends scheduled email alerts and lets you record height measurements, survival counts, and progress photos (automatically stripped of raw phone EXIF GPS tags before upload).
+        </p>
+      </section>
+
+      <section class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+        <h2 class="font-serif-display text-2xl font-bold">3. Produce honest, verifiable impact summaries</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+          Review species breakdown and survival rates in your analytics dashboard, export CSV spreadsheets, or generate PDF certificates with scannable verification links. Any CO2 figure displayed uses transparent species-stage ranges and is clearly marked as an estimate.
+        </p>
+      </section>
+    </div>
+
+    <div class="mt-12 flex flex-wrap gap-4">
+      <a href="/signup" class="rounded-md bg-[#163020] dark:bg-[#52b788] px-6 py-3 text-sm font-semibold text-white dark:text-[#0f1a13]">
+        Create free account
+      </a>
+      <a href="/pricing" class="rounded-md border border-[var(--border-color)] px-6 py-3 text-sm font-semibold">
+        View pricing plans
+      </a>
+    </div>
+  </article>
+</MarketingLayout>

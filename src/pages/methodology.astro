@@ -1,0 +1,61 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('CO2 & Survival Methodology')}
+  description="How Treequill calculates tree survival rates and species-stage CO2 estimate ranges without claiming certified offsets."
+  pathname="/methodology"
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Methodology', href: '/methodology' }]} />
+
+    <header>
+      <h1 class="font-serif-display text-4xl font-bold">CO2 & Survival Methodology</h1>
+      <p class="mt-3 text-base text-[var(--text-secondary)]">
+        Why Treequill separates physical survival tracking from rough CO2 uptake ranges.
+      </p>
+    </header>
+
+    <section class="rounded-xl border border-[#9C5A3C]/40 bg-[#9C5A3C]/10 p-5 text-sm">
+      <p class="font-semibold text-[var(--text-primary)]">Important environmental disclosure</p>
+      <p class="mt-1 text-[var(--text-secondary)]">
+        Treequill does not sell, verify, or issue carbon offset credits. Any CO2 figure displayed in the dashboard or in organization reports is an approximate annual range for educational context only.
+      </p>
+    </section>
+
+    <section class="space-y-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <h2 class="font-serif-display text-2xl font-bold text-[var(--text-primary)]">1. Survival rate calculation</h2>
+      <p>
+        For each planting record that has at least one follow-up growth check-in, Treequill takes the latest recorded <code class="font-mono">survived_count</code> and divides it by the original <code class="font-mono">trees_count</code>. Records without check-ins are excluded from checked survival averages rather than assumed alive.
+      </p>
+    </section>
+
+    <section class="space-y-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <h2 class="font-serif-display text-2xl font-bold text-[var(--text-primary)]">2. Stage-weighted CO2 estimate range</h2>
+      <p>
+        A newly planted seedling does not sequester the same biomass as a 15-year-old canopy tree. Rather than applying a flat annual constant, Treequill multiplies each species group&apos;s low/high reference range (kg CO2/year at maturity) by a conservative growth-stage multiplier:
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border border-[var(--border-color)] rounded-lg text-xs">
+          <thead class="bg-[var(--bg-subtle)] text-[var(--text-primary)]">
+            <tr>
+              <th class="p-3 border-b border-[var(--border-color)]">Plant Stage</th>
+              <th class="p-3 border-b border-[var(--border-color)]">Weight Multiplier</th>
+              <th class="p-3 border-b border-[var(--border-color)]">Notes</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-color)]">
+            <tr><td class="p-3 font-medium">Seed</td><td class="p-3">0.05×</td><td class="p-3">Early germination; negligible biomass</td></tr>
+            <tr><td class="p-3 font-medium">Seedling</td><td class="p-3">0.15×</td><td class="p-3">Year-one establishment</td></tr>
+            <tr><td class="p-3 font-medium">Sapling</td><td class="p-3">0.35×</td><td class="p-3">Early woody stem growth</td></tr>
+            <tr><td class="p-3 font-medium">Young Tree</td><td class="p-3">0.75×</td><td class="p-3">Active canopy expansion</td></tr>
+            <tr><td class="p-3 font-medium">Mature / Old Growth</td><td class="p-3">1.00×</td><td class="p-3">Reference species-group range</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </article>
+</MarketingLayout>

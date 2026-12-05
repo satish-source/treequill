@@ -1,0 +1,19 @@
+# Image Credits & Asset Licensing Log
+
+Every non-original image hosted in `public/images/` must be listed here with its source, author, original URL, and license.
+Do **not** hotlink external URLs or use images from search results with unclear copyright.
+
+| Local File | Type | Dimensions | Author / Creator | Source URL | License | Notes |
+|---|---|---|---|---|---|---|
+| `/images/brand/treequill-logo.svg` | Original SVG | 40x40 (vector) | Treequill project | Original work | Project proprietary / MIT | Wordmark emblem (combined leaf & quill nib) |
+| `/images/brand/favicon.svg` | Original SVG | 32x32 (vector) | Treequill project | Original work | Project proprietary / MIT | Browser tab icon |
+| `/images/brand/og-default.png` | Original raster | 1200x630 | Treequill project | Generated locally via Sharp | Project proprietary | Default Open Graph / social share card |
+| `/images/placeholders/hero-planting.webp` | Placeholder slot | 1200x800 | Treequill project | Generated SVG-to-WebP slot | Project proprietary | Replace with real photo placed in `/public/images/original/` |
+| `/images/placeholders/founder-slot.webp` | Placeholder slot | 600x600 | Treequill project | Generated SVG-to-WebP slot | Project proprietary | Replace with founder portrait in `/public/images/original/` |
+| `/images/placeholders/species-guide-slot.webp` | Placeholder slot | 1200x675 | Treequill project | Generated SVG-to-WebP slot | Project proprietary | Default species / guide OG card until real photos are added |
+| `/images/original/coast-redwood.webp` (`-800.webp`) | Photograph (WebP) | 1200x675 & 800x450 | [REPLACE: Photographer / User upload] | [REPLACE: Source URL or personal photo] | [REPLACE: License / Original] | Coast Redwood (*Sequoia sempervirens*) canopy photo used on `/trees/redwood-tree-planting-guide` |
+
+## Adding Your Own Photos
+1. Place real photographs in `public/images/original/` (prefer `.webp` or `.avif` at `<= 250 KB`).
+2. Update the image path in `src/config/site.ts` or the corresponding content markdown/JSON entry.
+3. Add a row to the table above if the photo comes from Unsplash, Pexels, or Pixabay (include photographer name, photo URL, and license).

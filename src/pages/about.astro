@@ -1,0 +1,60 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { siteConfig } from '@/config/site';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('About Treequill')}
+  description="Meet the founder behind Treequill and read our editorial standards for tree guides, survival data, and environmental claims."
+  pathname="/about"
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-12">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'About', href: '/about' }]} />
+
+    <header class="space-y-4">
+      <h1 class="font-serif-display text-4xl font-bold">About Treequill</h1>
+      <p class="text-lg text-[var(--text-secondary)] leading-relaxed">
+        Treequill is built to solve a straightforward problem: planting a tree is only day one, and most people lose track of where trees were planted and whether they survived.
+      </p>
+    </header>
+
+    <section class="grid gap-8 md:grid-cols-12 items-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+      <div class="md:col-span-4">
+        <img
+          src={siteConfig.founder.photo}
+          alt={siteConfig.founder.photoAlt}
+          width="600"
+          height="600"
+          class="w-full rounded-xl border border-[var(--border-color)] object-cover"
+        />
+      </div>
+      <div class="md:col-span-8 space-y-3">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-secondary)]">
+          Founder
+        </p>
+        <h2 class="font-serif-display text-2xl font-bold">{siteConfig.founder.name}</h2>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed">{siteConfig.founder.bio}</p>
+        <p class="text-xs text-[var(--text-secondary)]">
+          Direct contact: <a href={`mailto:${siteConfig.emails.contact}`} class="underline">{siteConfig.emails.contact}</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="font-serif-display text-2xl font-bold">Editorial & Data Integrity Policy</h2>
+      <div class="space-y-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+        <p>
+          <strong>No fabricated metrics:</strong> Public counters on Treequill read directly from our database. We never invent user counts, fake reviews, or placeholder partner logos.
+        </p>
+        <p>
+          <strong>Honest environmental estimates:</strong> Treequill does not sell or issue verified carbon credits. Any estimated CO2 range shown in analytics is clearly labelled as a species-stage estimate and documented on our <a href="/methodology" class="underline text-[var(--text-primary)]">methodology page</a>.
+        </p>
+        <p>
+          <strong>Reviewed planting guides:</strong> Species planting guides are cross-checked using regional forestry and horticultural references, with uncertain facts tracked in our review checklist prior to verification.
+        </p>
+      </div>
+    </section>
+  </article>
+</MarketingLayout>

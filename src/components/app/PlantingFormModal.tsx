@@ -1,0 +1,460 @@
+import { Suspense, lazy, useMemo, useState, type SyntheticEvent } from 'react';
+import {
+  getSupabaseClient,
+  type PlantingRecordRow,
+  type PlanTier,
+  type SpeciesRow
+} from '@/lib/supabase';
+import { PLANT_CONDITIONS, PLANT_USES, plantingSchema } from '@/lib/validation/schemas';
+import { toSafeErrorMessage } from '@/lib/errors';
+import { sanitizeImageForUpload } from '@/lib/image-upload';
+import { enqueueOfflinePlanting } from '@/lib/offline-queue';
+
+const LeafletMap = lazy(() =>
+  import('@/components/map/LeafletMap').then((m) => ({ default: m.LeafletMap }))
+);
+
+interface Props {
+  userId: string;
+  plan: PlanTier;
+  speciesList: SpeciesRow[];
+  editingRecord: PlantingRecordRow | null;
+  organizationId?: string | null;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+export function PlantingFormModal({
+  userId,
+  plan,
+  speciesList,
+  editingRecord,
+  organizationId = null,
+  onClose,
+  onSaved
+}: Props) {
+  const [speciesSearch, setSpeciesSearch] = useState('');
+  const [speciesId, setSpeciesId] = useState<string>(editingRecord?.species_id ?? '');
+  const [useCustomSpecies, setUseCustomSpecies] = useState(
+    Boolean(editingRecord && !editingRecord.species_id && editingRecord.custom_species_name)
+  );
+  const [customSpeciesName, setCustomSpeciesName] = useState(editingRecord?.custom_species_name ?? '');
+  const [condition, setCondition] = useState(editingRecord?.condition ?? 'sapling');
+  const [purpose, setPurpose] = useState(editingRecord?.purpose ?? 'shade_cooling');
+  const [treesCount, setTreesCount] = useState(String(editingRecord?.trees_count ?? 1));
+  const [plantingDate, setPlantingDate] = useState(
+    editingRecord?.planting_date ?? new Date().toISOString().slice(0, 10)
+  );
+  const [latitude, setLatitude] = useState(editingRecord?.latitude ?? 12.9716);
+  const [longitude, setLongitude] = useState(editingRecord?.longitude ?? 77.5946);
+  const [locationName, setLocationName] = useState(editingRecord?.location_name ?? '');
+  const [notes, setNotes] = useState(editingRecord?.notes ?? '');
+  const [isPublic, setIsPublic] = useState(editingRecord?.is_public ?? false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const filteredSpecies = useMemo(() => {
+    const q = speciesSearch.trim().toLowerCase();
+    if (!q) return speciesList;
+    return speciesList.filter(
+      (s) =>
+        s.common_name.toLowerCase().includes(q) ||
+        (s.scientific_name || '').toLowerCase().includes(q) ||
+        s.region.toLowerCase().includes(q)
+    );
+  }, [speciesList, speciesSearch]);
+
+  function handleUseGps() {
+    if (!navigator.geolocation) {
+      setError('Geolocation is not supported by your browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(Math.round(pos.coords.latitude * 100000) / 100000);
+        setLongitude(Math.round(pos.coords.longitude * 100000) / 100000);
+      },
+      () => setError('Could not retrieve GPS coordinates. Pick a point on the map instead.')
+    );
+  }
+
+  async function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    const parsed = plantingSchema.safeParse({
+      speciesId: useCustomSpecies ? null : speciesId || null,
+      customSpeciesName: useCustomSpecies ? customSpeciesName : null,
+      condition,
+      purpose,
+      treesCount,
+      plantingDate,
+      latitude,
+      longitude,
+      locationName: locationName || null,
+      notes: notes || null,
+      isPublic,
+      organizationId: organizationId || null
+    });
+
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Check all required fields.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Offline PWA fallback for new records
+      if (!navigator.onLine && !editingRecord) {
+        const clientMutationId = crypto.randomUUID();
+        await enqueueOfflinePlanting({
+          clientMutationId,
+          speciesId: parsed.data.speciesId ?? null,
+          customSpeciesName: parsed.data.customSpeciesName ?? null,
+          condition: parsed.data.condition,
+          purpose: parsed.data.purpose,
+          treesCount: parsed.data.treesCount,
+          plantingDate: parsed.data.plantingDate,
+          latitude: parsed.data.latitude,
+          longitude: parsed.data.longitude,
+          locationName: parsed.data.locationName ?? null,
+          notes: parsed.data.notes ?? null,
+          isPublic: parsed.data.isPublic,
+          organizationId: parsed.data.organizationId ?? null,
+          queuedAt: new Date().toISOString()
+        });
+        onSaved('Saved offline. It will sync to Treequill when your connection returns.');
+        return;
+      }
+
+      const supabase = getSupabaseClient();
+      const payload = {
+        species_id: parsed.data.speciesId ?? null,
+        custom_species_name: parsed.data.customSpeciesName ?? null,
+        condition: parsed.data.condition,
+        purpose: parsed.data.purpose,
+        trees_count: parsed.data.treesCount,
+        planting_date: parsed.data.plantingDate,
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+        location_name: parsed.data.locationName ?? null,
+        notes: parsed.data.notes ?? null,
+        is_public: parsed.data.isPublic
+      };
+
+      let savedId = editingRecord?.id;
+      if (editingRecord) {
+        const { error: updErr } = await supabase
+          .from('plantings')
+          .update(payload)
+          .eq('id', editingRecord.id);
+        if (updErr) throw updErr;
+      } else {
+        const { data: inserted, error: insErr } = await supabase
+          .from('plantings')
+          .insert({
+            ...payload,
+            organization_id: parsed.data.organizationId ?? null,
+            client_mutation_id: crypto.randomUUID()
+          })
+          .select('id')
+          .single();
+        if (insErr) throw insErr;
+        savedId = inserted.id;
+      }
+
+      if (selectedFile && savedId) {
+        const cleanImg = await sanitizeImageForUpload(selectedFile);
+        const path = `${userId}/${savedId}/${crypto.randomUUID()}.${cleanImg.ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('planting-photos')
+          .upload(path, cleanImg.blob, { contentType: cleanImg.mimeType, upsert: false });
+        if (uploadErr) throw uploadErr;
+
+        const { error: photoMetaErr } = await supabase.from('planting_photos').insert({
+          planting_id: savedId,
+          storage_path: path,
+          mime_type: cleanImg.mimeType,
+          size_bytes: cleanImg.blob.size
+        });
+        if (photoMetaErr) throw photoMetaErr;
+      }
+
+      onSaved(editingRecord ? 'Planting record updated.' : 'Planting record saved.');
+    } catch (err) {
+      setError(toSafeErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="planting-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+    >
+      <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 shadow-xl my-8 max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3 mb-5">
+          <h2 id="planting-modal-title" className="font-serif-display text-xl font-bold">
+            {editingRecord ? 'Edit planting record' : 'Record a planting'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md px-2.5 py-1 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+          >
+            Close
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label htmlFor="species-search" className="text-sm font-medium">
+                Tree species
+              </label>
+              <button
+                type="button"
+                onClick={() => setUseCustomSpecies((prev) => !prev)}
+                className="text-xs font-semibold text-[var(--accent-secondary)] underline"
+              >
+                {useCustomSpecies ? 'Pick from catalog' : 'Enter custom species'}
+              </button>
+            </div>
+
+            {useCustomSpecies ? (
+              <input
+                type="text"
+                placeholder="e.g. Himalayan Oak"
+                value={customSpeciesName}
+                onChange={(e) => setCustomSpeciesName(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              />
+            ) : (
+              <div className="space-y-2">
+                <input
+                  id="species-search"
+                  type="search"
+                  placeholder="Search species by name or region..."
+                  value={speciesSearch}
+                  onChange={(e) => setSpeciesSearch(e.target.value)}
+                  className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+                />
+                <select
+                  aria-label="Choose species"
+                  value={speciesId}
+                  onChange={(e) => setSpeciesId(e.target.value)}
+                  className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+                >
+                  <option value="">Select a species...</option>
+                  {filteredSpecies.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.common_name} {s.scientific_name ? `(${s.scientific_name})` : ''} — {s.region}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="p-count" className="block text-sm font-medium mb-1">
+                Trees planted
+              </label>
+              <input
+                id="p-count"
+                type="number"
+                min={1}
+                max={100000}
+                value={treesCount}
+                onChange={(e) => setTreesCount(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="p-condition" className="block text-sm font-medium mb-1">
+                Stage / condition
+              </label>
+              <select
+                id="p-condition"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as PlantingRecordRow['condition'])}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              >
+                {PLANT_CONDITIONS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="p-date" className="block text-sm font-medium mb-1">
+                Planting date
+              </label>
+              <input
+                id="p-date"
+                type="date"
+                value={plantingDate}
+                onChange={(e) => setPlantingDate(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="p-purpose" className="block text-sm font-medium mb-1">
+                Primary purpose
+              </label>
+              <select
+                id="p-purpose"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value as PlantingRecordRow['purpose'])}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              >
+                {PLANT_USES.map((u) => (
+                  <option key={u.value} value={u.value}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="p-loc" className="block text-sm font-medium mb-1">
+                Site / neighborhood name
+              </label>
+              <input
+                id="p-loc"
+                type="text"
+                placeholder="e.g. Oakridge Elementary courtyard"
+                value={locationName}
+                onChange={(e) => setLocationName(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Site coordinates (click or drag pin)</span>
+              <button
+                type="button"
+                onClick={handleUseGps}
+                className="text-xs font-semibold text-[var(--accent-secondary)] underline"
+              >
+                Use my GPS location
+              </button>
+            </div>
+            <Suspense fallback={<div className="h-52 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 text-xs">Loading map picker...</div>}>
+              <LeafletMap
+                pickerMode={true}
+                latitude={latitude}
+                longitude={longitude}
+                onPickCoordinates={(lat, lng) => {
+                  setLatitude(lat);
+                  setLongitude(lng);
+                }}
+                heightClass="h-52"
+              />
+            </Suspense>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="block">
+                Latitude
+                <input
+                  type="number"
+                  step="any"
+                  value={latitude}
+                  onChange={(e) => setLatitude(Number(e.target.value))}
+                  className="mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-2.5 py-1.5"
+                />
+              </label>
+              <label className="block">
+                Longitude
+                <input
+                  type="number"
+                  step="any"
+                  value={longitude}
+                  onChange={(e) => setLongitude(Number(e.target.value))}
+                  className="mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-2.5 py-1.5"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="p-notes" className="block text-sm font-medium mb-1">
+              Notes (soil prep, mulch, spacing)
+            </label>
+            <textarea
+              id="p-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3">
+            <label htmlFor="p-photo" className="block text-sm font-medium mb-1">
+              Planting photo {plan === 'free' ? '(Pro or Team plan)' : '(JPEG/PNG/WebP, max 5 MB)'}
+            </label>
+            <input
+              id="p-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={plan === 'free'}
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="block w-full text-xs text-[var(--text-secondary)] disabled:opacity-50"
+            />
+            {plan === 'free' && (
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Free plan stores planting records without photos. Upgrade to Pro to attach field photos (EXIF GPS is stripped automatically for privacy).
+              </p>
+            )}
+          </div>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              className="rounded border-[var(--border-color)]"
+            />
+            <span>Include this planting on my opt-in public profile (coordinates stay hidden unless shared)</span>
+          </label>
+
+          {error && (
+            <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-md border border-[var(--border-color)] px-4 py-2 text-sm font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-md bg-[#163020] dark:bg-[#52b788] px-5 py-2 text-sm font-semibold text-white dark:text-[#0f1a13] disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : editingRecord ? 'Save changes' : 'Save planting'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

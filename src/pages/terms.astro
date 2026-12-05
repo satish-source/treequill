@@ -1,0 +1,31 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { siteConfig } from '@/config/site';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Terms of Service')}
+  description="Terms governing your use of Treequill accounts, subscriptions, teams, and content."
+  pathname="/terms"
+>
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Terms of Service', href: '/terms' }]} />
+    <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Terms of Service</h1>
+    <p>Last updated: [REPLACE: Date] • Operator: [REPLACE: Legal Name & Jurisdiction]</p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">1. Account responsibility</h2>
+    <p>
+      You must provide a verified email address and maintain accurate planting entries. Do not upload unlawful, abusive, or copyrighted third-party photos.
+    </p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">2. Subscriptions & limits</h2>
+    <p>
+      Free accounts support up to 25 active trees. Paid Pro and Team subscriptions renew automatically unless cancelled through the Stripe Customer Portal before renewal.
+    </p>
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">3. Environmental estimates</h2>
+    <p>
+      Treequill does not provide certified carbon accounting or verified carbon offsets. Questions? Email{' '}
+      <a href={`mailto:${siteConfig.emails.support}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.support}</a>.
+    </p>
+  </article>
+</MarketingLayout>

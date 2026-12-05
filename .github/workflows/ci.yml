@@ -1,0 +1,52 @@
+name: Treequill CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Astro build
+        env:
+          PUBLIC_SITE_URL: https://treequill.com
+          PUBLIC_SUPABASE_URL: https://example.supabase.co
+          PUBLIC_SUPABASE_ANON_KEY: example-anon-key
+        run: npm run build
+
+      - name: Run unit & SEO HTML audit tests
+        run: npm test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        env:
+          PUBLIC_SITE_URL: https://treequill.com
+          PUBLIC_SUPABASE_URL: https://example.supabase.co
+          PUBLIC_SUPABASE_ANON_KEY: example-anon-key
+        run: npm run test:e2e
+
+      - name: Run Lighthouse CI on static dist (best-effort in CI)
+        uses: treosh/lighthouse-ci-action@v12
+        with:
+          staticDistDir: ./dist
+          urls: |
+            http://localhost/index.html
+          budgetPath: ./lighthouserc.json
+        continue-on-error: true

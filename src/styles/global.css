@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "@fontsource/fraunces/600.css";
+@import "@fontsource/fraunces/700.css";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Brand palette: 3 restrained nature colors + warm paper/stone neutrals */
+  --color-canopy: #163020;
+  --color-canopy-hover: #0f2417;
+  --color-moss: #2e6f40;
+  --color-moss-soft: #e6f0e8;
+  --color-bark: #9c5a3c;
+  --color-bark-soft: #f5ebe6;
+
+  --color-paper: #faf9f6;
+  --color-paper-subtle: #f2efe8;
+  --color-ink: #1a211c;
+  --color-ink-muted: #4b584f;
+  --color-border-stone: #dbd7cc;
+}
+
+@layer base {
+  :root {
+    --bg-page: #faf9f6;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f2efe8;
+    --text-primary: #1a211c;
+    --text-secondary: #4b584f;
+    --border-color: #dbd7cc;
+    --accent-primary: #163020;
+    --accent-secondary: #2e6f40;
+    --accent-warm: #9c5a3c;
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-page: #111613;
+    --bg-surface: #18201b;
+    --bg-subtle: #202b24;
+    --text-primary: #f1f4f0;
+    --text-secondary: #b5c2b8;
+    --border-color: #2c3a31;
+    --accent-primary: #74c69d;
+    --accent-secondary: #52b788;
+    --accent-warm: #d48c6a;
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-secondary);
+    outline-offset: 2px;
+  }
+}

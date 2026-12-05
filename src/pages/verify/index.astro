@@ -1,0 +1,22 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import { CertificateVerifier } from '@/components/community/CommunityViews';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Verify Certificate')}
+  description="Verify a Treequill tree planting certificate code."
+  pathname="/verify"
+  noindex={true}
+>
+  <section class="mx-auto max-w-2xl px-4 py-12 sm:px-6 space-y-6">
+    <div>
+      <h1 class="font-serif-display text-3xl font-bold">Verify planting certificate</h1>
+      <p class="mt-2 text-sm text-[var(--text-secondary)]">
+        Enter the verification code printed on a Treequill PDF certificate to inspect the recorded tree and species count.
+      </p>
+    </div>
+    <CertificateVerifier client:only="react" />
+  </section>
+</MarketingLayout>

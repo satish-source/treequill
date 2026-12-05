@@ -1,0 +1,22 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import { LeaderboardView } from '@/components/community/CommunityViews';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Community Leaderboard')}
+  description="Opt-in public planters and planting streaks on Treequill."
+  pathname="/leaderboard"
+  noindex={true}
+>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-6">
+    <div>
+      <h1 class="font-serif-display text-3xl font-bold">Opt-in planting leaderboard</h1>
+      <p class="mt-2 text-sm text-[var(--text-secondary)]">
+        Includes only users who explicitly enabled a public profile and marked plantings public.
+      </p>
+    </div>
+    <LeaderboardView client:only="react" />
+  </section>
+</MarketingLayout>

@@ -1,0 +1,23 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import BrandMark from '@/components/BrandMark.astro';
+import { VerifyEmailView } from '@/components/auth/AuthForms';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<BaseLayout
+  title={formatPageTitle('Verify Email')}
+  description="Verify your email address to activate your Treequill account."
+  pathname="/verify-email"
+  noindex={true}
+>
+  <main id="main-content" class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
+    <a href="/" class="mb-8 inline-flex items-center">
+      <BrandMark />
+    </a>
+    <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 sm:p-8">
+      <h1 class="font-serif-display text-2xl font-bold text-[var(--text-primary)] mb-4">Email verification</h1>
+      <VerifyEmailView client:only="react" />
+    </div>
+  </main>
+</BaseLayout>

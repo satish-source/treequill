@@ -1,0 +1,122 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { siteConfig } from '@/config/site';
+import { faqSchema, formatPageTitle, softwareApplicationSchema } from '@/lib/seo';
+
+const pricingFaqs = [
+  {
+    question: 'Are plan limits enforced securely?',
+    answer:
+      'Yes. Limits such as the 25-tree Free cap, photo uploads, growth check-ins, and organization seat limits are enforced directly inside PostgreSQL Row Level Security policies and triggers.'
+  },
+  {
+    question: 'What happens if I cancel Pro or Team?',
+    answer:
+      'You keep read access to every tree, photo, and record you already logged. New uploads or records above 25 trees simply pause until you renew or stay within Free limits.'
+  },
+  {
+    question: 'How do trials and refunds work?',
+    answer:
+      'Pro and Team plans start with a 14-day trial. You can cancel anytime via the Stripe Customer Portal, and annual/monthly billing follows our plain-English Refund Policy.'
+  }
+];
+---
+
+<MarketingLayout
+  title={formatPageTitle('Pricing Plans')}
+  description="Compare Treequill Free, Pro, and Team plans. Clear monthly and yearly pricing with a 14-day trial and no hidden fees."
+  pathname="/pricing"
+>
+  <JsonLd data={[softwareApplicationSchema(), faqSchema(pricingFaqs)]} slot="head" />
+
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Pricing', href: '/pricing' }]} />
+
+    <div class="max-w-2xl">
+      <h1 class="font-serif-display text-4xl font-bold">Transparent pricing with no hidden fees</h1>
+      <p class="mt-3 text-base text-[var(--text-secondary)]">
+        Start free for up to 25 active trees. Upgrade when you need field photos, growth check-ins, email reminders, certificates, or shared organization workspaces.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-6 md:grid-cols-3">
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 flex flex-col justify-between">
+        <div>
+          <h2 class="font-serif-display text-2xl font-bold">Free</h2>
+          <p class="mt-2 text-4xl font-bold">$0</p>
+          <p class="mt-2 text-sm text-[var(--text-secondary)]">{siteConfig.plans.free.summary}</p>
+          <ul class="mt-6 space-y-2 text-sm text-[var(--text-secondary)]">
+            <li>• Up to 25 active trees</li>
+            <li>• Built-in 30+ regional species catalog</li>
+            <li>• Interactive Leaflet map & basic counts</li>
+            <li>• Up to 3 in-app reminders</li>
+            <li>• Full JSON account export anytime</li>
+          </ul>
+        </div>
+        <a href="/signup" class="mt-8 block text-center rounded-md border border-[var(--border-color)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--bg-subtle)]">
+          Get started free
+        </a>
+      </div>
+
+      <div class="rounded-xl border-2 border-[#2E6F40] bg-[var(--bg-surface)] p-6 flex flex-col justify-between">
+        <div>
+          <span class="inline-block rounded bg-[#2E6F40]/15 px-2.5 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+            14-day free trial
+          </span>
+          <h2 class="mt-2 font-serif-display text-2xl font-bold">Pro</h2>
+          <p class="mt-2 text-4xl font-bold">
+            ${siteConfig.plans.pro.monthlyUsd}<span class="text-sm font-normal text-[var(--text-secondary)]">/mo</span>
+          </p>
+          <p class="text-xs text-[var(--text-secondary)]">or ${siteConfig.plans.pro.yearlyUsd}/year</p>
+          <p class="mt-2 text-sm text-[var(--text-secondary)]">{siteConfig.plans.pro.summary}</p>
+          <ul class="mt-6 space-y-2 text-sm text-[var(--text-secondary)]">
+            <li>• Unlimited trees & custom species</li>
+            <li>• Up to 5 photos per planting (5 MB max)</li>
+            <li>• Unlimited growth check-ins & survival rate</li>
+            <li>• Automated email watering & check-up alerts</li>
+            <li>• Verifiable PDF certificates & CSV export</li>
+          </ul>
+        </div>
+        <a href="/signup" class="mt-8 block text-center rounded-md bg-[#163020] dark:bg-[#52b788] px-4 py-2.5 text-sm font-semibold text-white dark:text-[#0f1a13]">
+          Start Pro trial
+        </a>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 flex flex-col justify-between">
+        <div>
+          <span class="inline-block rounded bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+            14-day free trial
+          </span>
+          <h2 class="mt-2 font-serif-display text-2xl font-bold">Team</h2>
+          <p class="mt-2 text-4xl font-bold">
+            ${siteConfig.plans.team.monthlyUsd}<span class="text-sm font-normal text-[var(--text-secondary)]">/mo</span>
+          </p>
+          <p class="text-xs text-[var(--text-secondary)]">or ${siteConfig.plans.team.yearlyUsd}/year</p>
+          <p class="mt-2 text-sm text-[var(--text-secondary)]">{siteConfig.plans.team.summary}</p>
+          <ul class="mt-6 space-y-2 text-sm text-[var(--text-secondary)]">
+            <li>• Everything in Pro + 10 photos/record</li>
+            <li>• Create organization (5 seats included)</li>
+            <li>• Owner, admin, and member roles</li>
+            <li>• Team planting goals & challenges</li>
+            <li>• Branded PDF impact reports</li>
+          </ul>
+        </div>
+        <a href="/signup" class="mt-8 block text-center rounded-md bg-[#2E6F40] px-4 py-2.5 text-sm font-semibold text-white">
+          Start Team trial
+        </a>
+      </div>
+    </div>
+
+    <div class="mt-14 space-y-4 max-w-3xl">
+      <h2 class="font-serif-display text-2xl font-bold">Billing questions</h2>
+      {pricingFaqs.map((f) => (
+        <div class="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
+          <h3 class="font-semibold text-sm">{f.question}</h3>
+          <p class="mt-1 text-sm text-[var(--text-secondary)]">{f.answer}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</MarketingLayout>

@@ -1,0 +1,188 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import JsonLd from '@/components/seo/JsonLd.astro';
+import { SPECIES_GUIDES, getSpeciesBySlug, type SpeciesGuide } from '@/data/species-guides';
+import { articleSchema, faqSchema, formatPageTitle } from '@/lib/seo';
+
+export function getStaticPaths() {
+  return SPECIES_GUIDES.map((guide) => ({
+    params: { slug: guide.slug },
+    props: { guide }
+  }));
+}
+
+interface Props {
+  guide: SpeciesGuide;
+}
+
+const { guide } = Astro.props;
+const pathname = `/trees/${guide.slug}`;
+const relatedSpecies = guide.relatedSlugs
+  .map((slug) => getSpeciesBySlug(slug))
+  .filter((item): item is SpeciesGuide => Boolean(item));
+---
+
+<MarketingLayout
+  title={formatPageTitle(guide.seoTitle)}
+  description={guide.metaDescription}
+  pathname={pathname}
+  ogImage={guide.imagePath}
+  ogType="article"
+>
+  <JsonLd
+    data={[
+      articleSchema({
+        title: `${guide.commonName} Planting & Care Guide`,
+        description: guide.metaDescription,
+        pathname,
+        imagePath: guide.imagePath,
+        publishedAt: '2026-12-01',
+        updatedAt: '2026-12-06',
+        authorName: 'Treequill Editorial Team',
+        type: 'Article'
+      }),
+      faqSchema(guide.faqs)
+    ]}
+    slot="head"
+  />
+
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-10">
+    <Breadcrumbs
+      items={[
+        { name: 'Home', href: '/' },
+        { name: 'Species guides', href: '/trees' },
+        { name: guide.commonName, href: pathname }
+      ]}
+    />
+
+    <header class="space-y-4">
+      <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--accent-secondary)]">
+        {guide.region} • {guide.climateZones.join(', ')}
+      </p>
+      <h1 class="font-serif-display text-4xl font-bold">
+        How to plant and care for {guide.commonName} ({guide.scientificName})
+      </h1>
+      <p class="text-base leading-relaxed text-[var(--text-secondary)]">{guide.overview}</p>
+    </header>
+
+    <figure class="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)]">
+      <img
+        src={guide.imagePath}
+        srcset={guide.image800Path ? `${guide.image800Path} 800w, ${guide.imagePath} 1200w` : undefined}
+        sizes={guide.image800Path ? '(max-width: 768px) 100vw, 896px' : undefined}
+        alt={guide.imageAlt}
+        width="1200"
+        height="675"
+        loading="lazy"
+        class="w-full h-auto object-cover"
+      />
+      <figcaption class="px-4 py-2 text-xs text-[var(--text-secondary)]">
+        {guide.imageCaption}
+      </figcaption>
+    </figure>
+
+    <section class="grid gap-4 sm:grid-cols-2">
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+        <h2 class="font-serif-display text-xl font-bold">Best planting season</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.bestSeason}</p>
+      </div>
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+        <h2 class="font-serif-display text-xl font-bold">Growth rate</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.growthRate}</p>
+      </div>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif-display text-2xl font-bold">How to plant {guide.commonName}</h2>
+      <ol class="space-y-2 list-decimal pl-5 text-sm leading-relaxed text-[var(--text-secondary)]">
+        {guide.howToPlant.map((step) => (
+          <li>{step}</li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="font-serif-display text-2xl font-bold">Soil and watering needs</h2>
+      <p class="text-sm leading-relaxed text-[var(--text-secondary)]">{guide.soilAndWater}</p>
+    </section>
+
+    <section class="grid gap-6 md:grid-cols-2">
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-2">
+        <h2 class="font-serif-display text-xl font-bold">Common problems</h2>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed">{guide.commonProblems}</p>
+      </div>
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-2">
+        <h2 class="font-serif-display text-xl font-bold">Primary uses</h2>
+        <ul class="space-y-1 text-sm text-[var(--text-secondary)]">
+          {guide.uses.map((u) => (
+            <li>• {u}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="font-serif-display text-2xl font-bold">Seasonal care calendar</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="rounded-lg border border-[var(--border-color)] p-4">
+          <h3 class="font-semibold text-sm">Spring</h3>
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{guide.careCalendar.spring}</p>
+        </div>
+        <div class="rounded-lg border border-[var(--border-color)] p-4">
+          <h3 class="font-semibold text-sm">Summer / Dry season</h3>
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{guide.careCalendar.summer}</p>
+        </div>
+        <div class="rounded-lg border border-[var(--border-color)] p-4">
+          <h3 class="font-semibold text-sm">Autumn / Post-rain</h3>
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{guide.careCalendar.autumn}</p>
+        </div>
+        <div class="rounded-lg border border-[var(--border-color)] p-4">
+          <h3 class="font-semibold text-sm">Winter / Dormancy</h3>
+          <p class="mt-1 text-xs text-[var(--text-secondary)]">{guide.careCalendar.winter}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="font-serif-display text-2xl font-bold">Frequently asked questions</h2>
+      <dl class="space-y-3">
+        {guide.faqs.map((faq) => (
+          <div class="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
+            <dt class="font-semibold text-sm">{faq.question}</dt>
+            <dd class="mt-1 text-sm text-[var(--text-secondary)]">{faq.answer}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="rounded-xl border border-[#2E6F40] bg-[#163020] p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="font-serif-display text-2xl font-bold">Track your {guide.commonName} in Treequill</h2>
+        <p class="mt-1 text-sm text-[#D4E6D9]">
+          Save the site coordinates, schedule watering alerts, and log growth check-ins.
+        </p>
+      </div>
+      <a
+        href="/signup"
+        class="shrink-0 rounded-md bg-[#74C69D] px-5 py-2.5 text-sm font-semibold text-[#0f1a13]"
+      >
+        Start tracking free
+      </a>
+    </section>
+
+    <nav aria-label="Related guides" class="border-t border-[var(--border-color)] pt-8 space-y-3 text-sm">
+      <p class="font-semibold">Related guides</p>
+      <div class="flex flex-wrap gap-4">
+        <a href={`/guides/${guide.relatedGuideSlug}`} class="text-[var(--accent-secondary)] underline">
+          Read matching regional/project planting guide
+        </a>
+        {relatedSpecies.map((rel) => (
+          <a href={`/trees/${rel.slug}`} class="text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline">
+            {rel.commonName} guide
+          </a>
+        ))}
+      </div>
+    </nav>
+  </article>
+</MarketingLayout>

@@ -1,0 +1,26 @@
+---
+import { siteConfig } from '@/config/site';
+
+interface Props {
+  showWordmark?: boolean;
+  size?: number;
+}
+
+const { showWordmark = true, size = 32 } = Astro.props;
+---
+
+<span class="inline-flex items-center gap-2.5 select-none">
+  <img
+    src={siteConfig.assets.logoMark}
+    alt=""
+    width={size}
+    height={size}
+    class="shrink-0 rounded-lg"
+    aria-hidden="true"
+  />
+  {showWordmark && (
+    <span class="font-serif-display text-xl font-bold tracking-tight text-[var(--text-primary)]">
+      {siteConfig.brandName}
+    </span>
+  )}
+</span>

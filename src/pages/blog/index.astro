@@ -1,0 +1,70 @@
+---
+import { getCollection } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { BLOG_CATEGORIES, categoryToSlug } from '@/lib/blog';
+import { formatPageTitle } from '@/lib/seo';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => new Date(b.data.publishedAt).getTime() - new Date(a.data.publishedAt).getTime()
+);
+---
+
+<MarketingLayout
+  title={formatPageTitle('Treequill Journal & Guides')}
+  description="Practical articles on sapling survival, watering schedules, urban shade trees, and running school or NGO tree drives."
+  pathname="/blog"
+>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-10">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Blog', href: '/blog' }]} />
+
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-color)] pb-6">
+      <div class="max-w-2xl space-y-2">
+        <h1 class="font-serif-display text-4xl font-bold">Treequill Journal</h1>
+        <p class="text-base text-[var(--text-secondary)]">
+          Field notes on tree survival, seasonal care, and transparent planting records.
+        </p>
+      </div>
+      <a href="/rss.xml" class="text-xs font-semibold text-[var(--accent-secondary)] underline">
+        RSS feed
+      </a>
+    </header>
+
+    <nav aria-label="Blog categories" class="flex flex-wrap gap-2 text-xs font-semibold">
+      <a href="/blog" class="rounded-full bg-[#163020] px-3.5 py-1.5 text-white">All posts</a>
+      {BLOG_CATEGORIES.map((cat) => (
+        <a
+          href={`/blog/category/${cat.slug}`}
+          class="rounded-full border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-1.5 hover:border-[#2E6F40]"
+        >
+          {cat.name}
+        </a>
+      ))}
+    </nav>
+
+    <div class="space-y-6">
+      {posts.map((post) => (
+        <article class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+          <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
+            <a
+              href={`/blog/category/${categoryToSlug(post.data.category)}`}
+              class="font-semibold text-[var(--accent-secondary)] underline"
+            >
+              {post.data.category}
+            </a>
+            <span>•</span>
+            <time datetime={post.data.publishedAt}>{post.data.publishedAt}</time>
+            <span>•</span>
+            <span>{post.data.readingMinutes} min read</span>
+          </div>
+          <h2 class="mt-2 font-serif-display text-2xl font-bold">
+            <a href={`/blog/${post.slug}`} class="hover:text-[var(--accent-secondary)]">
+              {post.data.title}
+            </a>
+          </h2>
+          <p class="mt-2 text-sm text-[var(--text-secondary)]">{post.data.description}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+</MarketingLayout>

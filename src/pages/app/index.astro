@@ -1,0 +1,13 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import { AppWorkspace } from '@/components/app/AppWorkspace';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<AppLayout
+  title={formatPageTitle('Dashboard')}
+  description="Treequill workspace for logging plantings, tracking survival, and reviewing impact."
+  pathname="/app"
+>
+  <AppWorkspace client:only="react" initialTab="dashboard" />
+</AppLayout>

@@ -1,0 +1,58 @@
+---
+import { getCollection } from 'astro:content';
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { BLOG_CATEGORIES, categoryToSlug } from '@/lib/blog';
+import { formatPageTitle } from '@/lib/seo';
+
+export async function getStaticPaths() {
+  const allPosts = await getCollection('blog');
+  return BLOG_CATEGORIES.map((cat) => ({
+    params: { category: cat.slug },
+    props: {
+      categoryName: cat.name,
+      slug: cat.slug,
+      posts: allPosts.filter((p) => categoryToSlug(p.data.category) === cat.slug)
+    }
+  }));
+}
+
+const { categoryName, slug, posts } = Astro.props;
+const pathname = `/blog/category/${slug}`;
+---
+
+<MarketingLayout
+  title={formatPageTitle(`${categoryName} Articles`)}
+  description={`Read ${categoryName} guides and practical tips on Treequill.`}
+  pathname={pathname}
+>
+  <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-8">
+    <Breadcrumbs
+      items={[
+        { name: 'Home', href: '/' },
+        { name: 'Blog', href: '/blog' },
+        { name: categoryName, href: pathname }
+      ]}
+    />
+
+    <h1 class="font-serif-display text-4xl font-bold">{categoryName}</h1>
+
+    {posts.length === 0 ? (
+      <p class="text-sm text-[var(--text-secondary)]">
+        New articles in {categoryName} are scheduled in our content calendar. Browse <a href="/blog" class="underline">all posts</a>.
+      </p>
+    ) : (
+      <div class="space-y-5">
+        {posts.map((post) => (
+          <article class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+            <p class="text-xs text-[var(--text-secondary)]">{post.data.publishedAt} • {post.data.readingMinutes} min read</p>
+            <h2 class="mt-1 font-serif-display text-2xl font-bold">
+              <a href={`/blog/${post.slug}`} class="hover:text-[var(--accent-secondary)]">{post.data.title}</a>
+            </h2>
+            <p class="mt-2 text-sm text-[var(--text-secondary)]">{post.data.description}</p>
+          </article>
+        ))}
+      </div>
+    )}
+  </section>
+</MarketingLayout>

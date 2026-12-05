@@ -1,0 +1,50 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { SPECIES_GUIDES } from '@/data/species-guides';
+import { formatPageTitle } from '@/lib/seo';
+
+const regions = Array.from(new Set(SPECIES_GUIDES.map((s) => s.region)));
+---
+
+<MarketingLayout
+  title={formatPageTitle('Tree Species Planting Guides')}
+  description="Browse 30 practical tree species planting guides covering tropical, arid, subtropical, and temperate regions."
+  pathname="/trees"
+>
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-10">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Species guides', href: '/trees' }]} />
+
+    <header class="max-w-3xl space-y-3">
+      <h1 class="font-serif-display text-4xl font-bold">Tree species planting guides</h1>
+      <p class="text-base text-[var(--text-secondary)]">
+        Practical planting instructions, watering needs, spacing, common problems, and seasonal care calendars for 30 widely planted species.
+      </p>
+    </header>
+
+    {regions.map((region) => {
+      const items = SPECIES_GUIDES.filter((s) => s.region === region);
+      return (
+        <section class="space-y-4">
+          <h2 class="font-serif-display text-2xl font-bold border-b border-[var(--border-color)] pb-2">
+            {region}
+          </h2>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((sp) => (
+              <a
+                href={`/trees/${sp.slug}`}
+                class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 hover:border-[#2E6F40] transition-colors block"
+              >
+                <p class="font-serif-display text-lg font-bold text-[var(--text-primary)]">
+                  {sp.commonName}
+                </p>
+                <p class="text-xs italic text-[var(--text-secondary)]">{sp.scientificName}</p>
+                <p class="mt-2 text-xs text-[var(--text-secondary)] line-clamp-2">{sp.overview}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    })}
+  </section>
+</MarketingLayout>

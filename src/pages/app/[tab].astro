@@ -1,0 +1,35 @@
+---
+import AppLayout from '@/layouts/AppLayout.astro';
+import { AppWorkspace, type WorkspaceTab } from '@/components/app/AppWorkspace';
+import { formatPageTitle } from '@/lib/seo';
+
+export function getStaticPaths() {
+  const tabs: Array<{ tab: WorkspaceTab; label: string }> = [
+    { tab: 'plantings', label: 'Plantings' },
+    { tab: 'map', label: 'Planting Map' },
+    { tab: 'analytics', label: 'Analytics' },
+    { tab: 'reminders', label: 'Reminders' },
+    { tab: 'certificates', label: 'Certificates' },
+    { tab: 'org', label: 'Organizations' },
+    { tab: 'billing', label: 'Billing' },
+    { tab: 'settings', label: 'Account Settings' },
+    { tab: 'admin', label: 'Admin' },
+    { tab: 'checkout-result', label: 'Checkout Result' }
+  ];
+
+  return tabs.map((item) => ({
+    params: { tab: item.tab },
+    props: item
+  }));
+}
+
+const { tab, label } = Astro.props;
+---
+
+<AppLayout
+  title={formatPageTitle(label)}
+  description={`Treequill workspace — ${label}.`}
+  pathname={`/app/${tab}`}
+>
+  <AppWorkspace client:only="react" initialTab={tab} />
+</AppLayout>

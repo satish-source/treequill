@@ -1,0 +1,22 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Cookie Notice')}
+  description="Details on essential authentication storage and optional consent-based analytics on Treequill."
+  pathname="/cookies"
+>
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Cookie Notice', href: '/cookies' }]} />
+    <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Cookie Notice</h1>
+    <p>
+      Treequill stores essential browser tokens required for authentication sessions, theme selection (<code class="font-mono">treequill-theme</code>), offline planting queues (<code class="font-mono">treequill-offline</code>), and your cookie consent choice.
+    </p>
+    <p>
+      Optional analytics scripts load only if configured by the site operator and only after you click "Accept analytics" on the cookie banner. You can clear your choice in browser site storage anytime.
+    </p>
+  </article>
+</MarketingLayout>

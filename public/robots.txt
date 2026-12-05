@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+
+Disallow: /app/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /u/
+Disallow: /verify/
+Disallow: /leaderboard
+
+Sitemap: https://treequill.com/sitemap-index.xml
