@@ -32,6 +32,9 @@ export function toSafeErrorMessage(error: unknown): string {
   if (raw.includes('User already registered')) {
     return 'An account with this email already exists. Try signing in or resetting your password.';
   }
+  if (raw.includes('provider is not enabled')) {
+    return 'This social sign-in provider is not enabled yet in Supabase Authentication Providers.';
+  }
   if (raw.toLowerCase().includes('email rate limit') || raw.includes('over_email_send_rate_limit')) {
     return 'Email sending limit reached temporarily. Check your inbox for an earlier link or wait before requesting another email.';
   }
