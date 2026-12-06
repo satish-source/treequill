@@ -14,6 +14,8 @@ export interface SpeciesGuide {
   growthRate: string;
   commonProblems: string;
   uses: string[];
+  spacing: string;
+  recommendedGuard: string;
   imagePath: string;
   image800Path?: string;
   imageAlt: string;
@@ -599,57 +601,170 @@ const RAW_SPECIES: RawSpeciesInput[] = [
   }
 ];
 
-export const SPECIES_GUIDES: SpeciesGuide[] = RAW_SPECIES.map((item) => ({
-  slug: item.slug,
-  commonName: item.commonName,
-  scientificName: item.scientificName,
-  family: item.family,
-  region: item.region,
-  climateZones: item.climateZones,
-  seoTitle: `How to Plant & Care for ${item.commonName}`,
-  metaDescription: `Planting guide for ${item.commonName} (${item.scientificName}): season, soil, watering, common issues, care calendar, and Treequill tracking.`,
-  overview: `${item.commonName} (${item.scientificName}, family ${item.family}) is widely planted across ${item.region} for ${item.uses.join(', ').toLowerCase()}. ${item.climateNote}`,
-  howToPlant: [
-    `Choose a sunny or appropriately sheltered spot spaced ${item.spacing}`,
-    'Dig a planting pit roughly twice as wide as the root ball and no deeper than the root flare.',
-    'Tease circling roots gently, set the root collar level with surrounding grade, and backfill with native soil.',
-    'Water slowly to settle air pockets and spread a 5-7 cm organic mulch donut leaving 10 cm clear around the stem.',
-    'Log the coordinates, planting date, and initial height in Treequill so you can compare survival next season.'
-  ],
-  bestSeason: item.bestSeason,
-  soilAndWater: `${item.soil} ${item.water}`,
-  growthRate: item.growthRate,
-  commonProblems: item.commonProblems,
-  uses: item.uses,
-  imagePath: item.imagePath ?? '/images/placeholders/species-guide-slot.webp',
-  image800Path: item.image800Path,
-  imageAlt: item.imageAlt ?? `${item.commonName} (${item.scientificName}) field guide reference slot`,
-  imageCaption:
-    item.imageCaption ??
-    `Family: ${item.family}. Replace placeholder with a verified ${item.commonName} photograph in /public/images/original.`,
-  careCalendar: {
-    spring: 'Inspect mulch depth, check for frost or winter browse damage, and begin light moisture checks.',
-    summer: 'Water deeply during prolonged dry spells; watch for early pest pressure and clear competing weeds.',
-    autumn: 'Ease heavy nitrogen feeding, clear fallen diseased leaves if needed, and check protective tree guards.',
-    winter: 'Prune crossing or damaged limbs only during true dormancy (where applicable) and inspect stakes after storms.'
-  },
-  faqs: [
-    {
-      question: `How far apart should ${item.commonName} trees be planted?`,
-      answer: `Allow ${item.spacing} so the canopy and root system have room without crowding nearby structures.`
-    },
-    {
-      question: `When is the best time to plant ${item.commonName}?`,
-      answer: item.bestSeason
-    },
-    {
-      question: `How can I track ${item.commonName} survival after planting?`,
-      answer: `Create a free Treequill account, pick ${item.commonName} from the species list, record its site coordinates, and schedule follow-up watering and survival check-ins.`
-    }
-  ],
-  relatedSlugs: item.relatedSlugs,
-  relatedGuideSlug: item.relatedGuideSlug
-}));
+function trimDot(text: string): string {
+  return text.trim().replace(/\.$/, '');
+}
+
+function lcFirst(text: string): string {
+  const trimmed = trimDot(text);
+  return trimmed ? trimmed.charAt(0).toLowerCase() + trimmed.slice(1) : trimmed;
+}
+
+function recommendGuard(item: RawSpeciesInput): string {
+  if (item.slug === 'mangrove-tree-planting-guide') return 'Bamboo Guard / Stake (wave baffle)';
+  if (
+    ['neem-tree-planting-guide', 'moringa-tree-planting-guide', 'amla-tree-planting-guide', 'tamarind-tree-planting-guide', 'banyan-tree-planting-guide', 'peepal-tree-planting-guide', 'acacia-tree-planting-guide', 'baobab-tree-planting-guide', 'shea-tree-planting-guide', 'olive-tree-planting-guide', 'apple-tree-planting-guide', 'cherry-blossom-planting-guide'].includes(
+      item.slug
+    )
+  ) {
+    return 'Wire Mesh Cage + support stake';
+  }
+  if (item.climateZones.some((z) => z.includes('Temperate') || z.includes('Boreal') || z.includes('Continental'))) {
+    return 'Tree Shelter Tube or Wire Mesh Cage';
+  }
+  return 'Bamboo Guard / Stake or Wire Mesh Cage';
+}
+
+function resolveSpeciesVisual(item: RawSpeciesInput): {
+  imagePath: string;
+  image800Path?: string;
+  imageAlt: string;
+  imageCaption: string;
+} {
+  if (item.imagePath) {
+    return {
+      imagePath: item.imagePath,
+      image800Path: item.image800Path,
+      imageAlt: item.imageAlt ?? `${item.commonName} (${item.scientificName}) canopy reference`,
+      imageCaption: item.imageCaption ?? `${item.commonName} (${item.scientificName}) reference.`
+    };
+  }
+
+  const isAridOrCoastal =
+    item.climateZones.some((z) => ['Arid', 'Savanna', 'Mediterranean', 'Tropical Coastal'].includes(z));
+  const isTemperate =
+    !isAridOrCoastal &&
+    item.climateZones.some((z) =>
+      ['Temperate', 'Continental', 'Boreal', 'Cool Temperate', 'Mountain Temperate', 'Temperate Coastal'].includes(z)
+    );
+
+  if (isAridOrCoastal) {
+    return {
+      imagePath: '/images/original/biome-arid-coastal.webp',
+      imageAlt: `${item.commonName} (${item.scientificName}) warm arid and coastal tree planting habitat reference`,
+      imageCaption: `Family: ${item.family} • Reference habitat view for ${item.commonName} (${item.region}).`
+    };
+  }
+
+  if (isTemperate) {
+    return {
+      imagePath: '/images/original/biome-temperate-grove.webp',
+      imageAlt: `${item.commonName} (${item.scientificName}) temperate woodland planting habitat reference`,
+      imageCaption: `Family: ${item.family} • Reference temperate grove habitat for ${item.commonName} (${item.region}).`
+    };
+  }
+
+  return {
+    imagePath: '/images/original/biome-tropical-grove.webp',
+    imageAlt: `${item.commonName} (${item.scientificName}) tropical and subtropical community planting reference`,
+    imageCaption: `Family: ${item.family} • Reference tropical and orchard grove view for ${item.commonName} (${item.region}).`
+  };
+}
+
+function buildPlantingSteps(item: RawSpeciesInput, guard: string): string[] {
+  if (item.slug === 'mangrove-tree-planting-guide') {
+    return [
+      `Site & timing: Plant during ${lcFirst(item.bestSeason)} across sheltered intertidal zones spaced ${trimDot(item.spacing)}.`,
+      'Propagule check: Select mature, healthy mangrove propagules with intact growing tips and zero crab or borer scars.',
+      `Substrate prep: Choose stable mud or silt (${lcFirst(item.soil)})—skip deep upland pits where tidal scour removes topsoil.`,
+      'Tidal set depth: Press the wider lower third (~5-8 cm) firmly into soft mud so outgoing tides cannot uproot it.',
+      `Wave & debris protection: Add ${guard.toLowerCase()} along exposed edges to reduce wake wash (${trimDot(item.climateNote)}).`,
+      'Track & verify in Treequill: Save exact GPS pins and a Day 1 photo in Treequill, then verify root anchoring at Day 30 and Year 1.'
+    ];
+  }
+
+  if (item.slug === 'coconut-palm-planting-guide' || item.slug === 'date-palm-planting-guide') {
+    return [
+      `Site & timing: Plant during ${lcFirst(item.bestSeason)} in open sunlight spaced ${trimDot(item.spacing)}.`,
+      `Pit prep: Excavate a wide planting pit (60-90 cm across) suited to ${lcFirst(item.soil)} and blend compost into lower backfill.`,
+      'Crown & heart level: Set the palm root ball level with surrounding grade—never bury the central growing heart (meristem).',
+      `Soak & mulch ring: Water slowly after setting (${trimDot(item.water)}) and apply 5-7 cm coarse mulch 15 cm away from the trunk.`,
+      `Guard & frond care: Shield young palms from grazing with a ${guard.toLowerCase()} and leave healthy green fronds unpruned (${trimDot(item.climateNote)}).`,
+      'Track & verify in Treequill: Save GPS location, protection type, and Day 1 photo in Treequill, then log follow-up growth check-ins.'
+    ];
+  }
+
+  return [
+    `Site & timing: Plant during ${lcFirst(item.bestSeason)}, keeping ${trimDot(item.spacing)} clear of buildings, walls, and crowded canopies.`,
+    `Pit & soil prep: Dig a pit twice as wide as the root ball and no deeper than the root flare in ${lcFirst(item.soil)}.`,
+    'Root collar & backfill: Slip off the nursery bag cleanly, loosen circling roots, align the root collar level with the ground, and firm native soil by hand.',
+    `Water & mulch donut: Soak thoroughly to settle air pockets (${trimDot(item.water)}) and lay a 5-7 cm organic mulch ring leaving 10 cm bare around the stem.`,
+    `Guard & watch points: Install a ${guard.toLowerCase()} (${trimDot(item.climateNote)}) and watch early for ${lcFirst(item.commonProblems)}.`,
+    'Track & verify in Treequill: Log GPS coordinates, planting stage, guard type, and Day 1 photo in Treequill to track Year 1 to Year 5 growth.'
+  ];
+}
+
+function buildCareCalendar(item: RawSpeciesInput): SpeciesGuide['careCalendar'] {
+  const isWarmZone = item.climateZones.some((z) =>
+    ['Tropical', 'Subtropical', 'Semi-arid', 'Savanna', 'Arid', 'Tropical Coastal'].includes(z)
+  );
+  if (isWarmZone) {
+    return {
+      spring: 'Rebuild shallow water basins, top up a 5-7 cm organic mulch ring, and water slowly during pre-rain heat spikes.',
+      summer: `Prevent waterlogging around roots during heavy rains, clear competing weeds, and inspect leaves for ${lcFirst(item.commonProblems)}.`,
+      autumn: 'Repair stakes and tree guards after wind or monsoon squalls, and mulch while soil moisture stays warm.',
+      winter: `Check moisture every 1-2 weeks (${trimDot(item.water)}), keep livestock out of cages, and log a Treequill growth check-in.`
+    };
+  }
+  return {
+    spring: 'Inspect mulch depth, check for frost heave or winter browse damage, and begin moisture checks as buds open.',
+    summer: `Water deeply through dry spells (${trimDot(item.water)}) and monitor foliage early for ${lcFirst(item.commonProblems)}.`,
+    autumn: 'Pause heavy nitrogen fertilizer, clear any infected fallen leaves, and tighten tree guards ahead of winter browsing.',
+    winter: 'Prune dead or crossing wood only while fully dormant and check guy-wires or stakes after winter winds.'
+  };
+}
+
+export const SPECIES_GUIDES: SpeciesGuide[] = RAW_SPECIES.map((item) => {
+  const recommendedGuard = recommendGuard(item);
+  const visual = resolveSpeciesVisual(item);
+  return {
+    slug: item.slug,
+    commonName: item.commonName,
+    scientificName: item.scientificName,
+    family: item.family,
+    region: item.region,
+    climateZones: item.climateZones,
+    seoTitle: `How to Plant & Care for ${item.commonName}`,
+    metaDescription: `Planting guide for ${item.commonName} (${item.scientificName}): season, soil, watering, common issues, care calendar, and Treequill tracking.`,
+    overview: `${item.commonName} (${item.scientificName}, family ${item.family}) is widely planted across ${item.region} for ${item.uses.join(', ').toLowerCase()}. ${item.climateNote}`,
+    howToPlant: buildPlantingSteps(item, recommendedGuard),
+    bestSeason: item.bestSeason,
+    soilAndWater: `${item.soil} ${item.water}`,
+    growthRate: item.growthRate,
+    commonProblems: item.commonProblems,
+    uses: item.uses,
+    spacing: item.spacing,
+    recommendedGuard,
+    ...visual,
+    careCalendar: buildCareCalendar(item),
+    faqs: [
+      {
+        question: `How far apart should ${item.commonName} trees be planted?`,
+        answer: `Allow ${item.spacing} so the canopy and root system have room without crowding nearby structures.`
+      },
+      {
+        question: `When is the best time to plant ${item.commonName}?`,
+        answer: item.bestSeason
+      },
+      {
+        question: `How can I track ${item.commonName} survival after planting?`,
+        answer: `Create a free Treequill account, pick ${item.commonName} from the species list, record its site coordinates, and schedule follow-up watering and survival check-ins.`
+      }
+    ],
+    relatedSlugs: item.relatedSlugs,
+    relatedGuideSlug: item.relatedGuideSlug
+  };
+});
 
 export function getSpeciesBySlug(slug: string): SpeciesGuide | undefined {
   return SPECIES_GUIDES.find((s) => s.slug === slug);

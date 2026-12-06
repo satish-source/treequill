@@ -33,13 +33,19 @@ const regions = Array.from(new Set(SPECIES_GUIDES.map((s) => s.region)));
             {items.map((sp) => (
               <a
                 href={`/trees/${sp.slug}`}
-                class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 hover:border-[#2E6F40] transition-colors block"
+                class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 hover:border-[#2E6F40] transition-colors flex flex-col justify-between gap-3"
               >
-                <p class="font-serif-display text-lg font-bold text-[var(--text-primary)]">
-                  {sp.commonName}
-                </p>
-                <p class="text-xs italic text-[var(--text-secondary)]">{sp.scientificName}</p>
-                <p class="mt-2 text-xs text-[var(--text-secondary)] line-clamp-2">{sp.overview}</p>
+                <div>
+                  <p class="font-serif-display text-lg font-bold text-[var(--text-primary)]">
+                    {sp.commonName}
+                  </p>
+                  <p class="text-xs italic text-[var(--text-secondary)]">{sp.scientificName}</p>
+                  <p class="mt-2 text-xs text-[var(--text-secondary)] line-clamp-2">{sp.overview}</p>
+                </div>
+                <div class="border-t border-[var(--border-color)] pt-2.5 flex items-center justify-between text-[11px] font-semibold text-[var(--accent-secondary)]">
+                  <span>{sp.howToPlant.length}-step planting process</span>
+                  <span>View guide →</span>
+                </div>
               </a>
             ))}
           </div>

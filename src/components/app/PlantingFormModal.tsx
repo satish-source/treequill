@@ -19,6 +19,7 @@ import {
   signPlantingPhotoUrls
 } from '@/lib/image-upload';
 import { enqueueOfflinePlanting } from '@/lib/offline-queue';
+import { SPECIES_GUIDES } from '@/data/species-guides';
 import { PhotoThumbnails } from './PhotoThumbnails';
 
 const LeafletMap = lazy(() =>
@@ -88,6 +89,7 @@ export function PlantingFormModal({
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPlantingGuide, setShowPlantingGuide] = useState(!editingRecord);
 
   useEffect(() => {
     if (!editingRecord?.id) return;
@@ -127,6 +129,17 @@ export function PlantingFormModal({
         s.region.toLowerCase().includes(q)
     );
   }, [speciesList, speciesSearch]);
+
+  const selectedSpeciesGuide = useMemo(() => {
+    if (useCustomSpecies || !speciesId) return null;
+    const picked = speciesList.find((s) => s.id === speciesId);
+    if (!picked) return null;
+    return (
+      SPECIES_GUIDES.find(
+        (g) => g.slug === picked.slug || g.commonName.toLowerCase() === picked.common_name.toLowerCase()
+      ) ?? null
+    );
+  }, [useCustomSpecies, speciesId, speciesList]);
 
   function handleUseGps() {
     if (!navigator.geolocation) {
@@ -395,6 +408,51 @@ export function PlantingFormModal({
                     </option>
                   ))}
                 </select>
+
+                {selectedSpeciesGuide && (
+                  <div className="rounded-lg border border-[#2E6F40]/30 bg-[#2E6F40]/5 p-3 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[var(--text-primary)]">
+                          How to plant {selectedSpeciesGuide.commonName} ({selectedSpeciesGuide.howToPlant.length}-step guide)
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Season: {selectedSpeciesGuide.bestSeason} • Guard: {selectedSpeciesGuide.recommendedGuard}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={`/trees/${selectedSpeciesGuide.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] font-semibold text-[var(--accent-secondary)] underline"
+                        >
+                          Full guide ↗
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setShowPlantingGuide((prev) => !prev)}
+                          className="rounded border border-[var(--border-color)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          {showPlantingGuide ? 'Hide steps' : 'Show steps'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {showPlantingGuide && (
+                      <ol className="space-y-1.5 border-t border-[var(--border-color)] pt-2">
+                        {selectedSpeciesGuide.howToPlant.map((step, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                            <span className="shrink-0 mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#163020] text-[10px] font-bold text-[#74C69D]">
+                              {idx + 1}
+                            </span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

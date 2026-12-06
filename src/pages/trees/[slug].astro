@@ -91,14 +91,43 @@ const relatedSpecies = guide.relatedSlugs
         <h2 class="font-serif-display text-xl font-bold">Growth rate</h2>
         <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.growthRate}</p>
       </div>
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+        <h2 class="font-serif-display text-xl font-bold">Recommended spacing</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.spacing}</p>
+      </div>
+      <div class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+        <h2 class="font-serif-display text-xl font-bold">Recommended tree guard</h2>
+        <p class="mt-2 text-sm text-[var(--text-secondary)]">{guide.recommendedGuard}</p>
+      </div>
     </section>
 
-    <section class="space-y-3">
-      <h2 class="font-serif-display text-2xl font-bold">How to plant {guide.commonName}</h2>
-      <ol class="space-y-2 list-decimal pl-5 text-sm leading-relaxed text-[var(--text-secondary)]">
-        {guide.howToPlant.map((step) => (
-          <li>{step}</li>
-        ))}
+    <section class="space-y-4">
+      <div>
+        <h2 class="font-serif-display text-2xl font-bold">
+          How to plant {guide.commonName} (step-by-step guiding process)
+        </h2>
+        <p class="mt-1 text-sm text-[var(--text-secondary)]">
+          Follow all {guide.howToPlant.length} field steps from site preparation through early protection and Treequill check-ins.
+        </p>
+      </div>
+      <ol class="grid gap-3 sm:grid-cols-2">
+        {guide.howToPlant.map((step, idx) => {
+          const colonIdx = step.indexOf(':');
+          const hasTitle = colonIdx > 0 && colonIdx < 36;
+          const stepTitle = hasTitle ? step.slice(0, colonIdx) : `Step ${idx + 1}`;
+          const stepBody = hasTitle ? step.slice(colonIdx + 1).trim() : step;
+          return (
+            <li class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 flex gap-3 items-start">
+              <span class="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#163020] text-xs font-bold text-[#74C69D]">
+                {idx + 1}
+              </span>
+              <div class="space-y-1">
+                <p class="text-sm font-semibold text-[var(--text-primary)]">{stepTitle}</p>
+                <p class="text-xs leading-relaxed text-[var(--text-secondary)]">{stepBody}</p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </section>
 
@@ -163,12 +192,20 @@ const relatedSpecies = guide.relatedSlugs
           Save the site coordinates, schedule watering alerts, and log growth check-ins.
         </p>
       </div>
-      <a
-        href="/signup"
-        class="shrink-0 rounded-md bg-[#74C69D] px-5 py-2.5 text-sm font-semibold text-[#0f1a13]"
-      >
-        Start tracking free
-      </a>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a
+          href="/signup"
+          class="rounded-md bg-[#74C69D] px-5 py-2.5 text-sm font-semibold text-[#0f1a13]"
+        >
+          Start tracking free
+        </a>
+        <a
+          href="/trees"
+          class="rounded-md border border-[#74C69D]/40 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
+        >
+          All 30 species guides
+        </a>
+      </div>
     </section>
 
     <nav aria-label="Related guides" class="border-t border-[var(--border-color)] pt-8 space-y-3 text-sm">
