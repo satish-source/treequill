@@ -14,6 +14,7 @@ export const siteConfig = {
   locale: 'en_US',
   language: 'en',
   themeColor: '#163020',
+  googleSiteVerification: 'YpmdCWM_Avm8Omo8lYHze7GQWBo_KZ5gbqUBDCg6AWY',
   emails: {
     support: 'support@treequill.com',
     contact: 'hello@treequill.com',
