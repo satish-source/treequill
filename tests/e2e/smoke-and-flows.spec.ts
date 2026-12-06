@@ -15,7 +15,7 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
     await expect(page.locator('img[src="/images/original/growth-stage-year5.webp"]')).toBeVisible();
     await expect(page.locator('#header-guest-actions')).toBeVisible();
     await expect(page.locator('#header-authed-actions')).toBeHidden();
-    await expect(page.locator('footer')).toContainText('kavachavyhua@gmail.com');
+    await expect(page.locator('footer')).toContainText('kavachavyuha@gmail.com');
 
     for (const path of ['/how-it-works', '/nature-thoughts', '/pricing', '/trees', '/guides', '/blog', '/about', '/contact', '/faq']) {
       const res = await page.goto(path);

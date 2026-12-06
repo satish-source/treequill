@@ -7,28 +7,26 @@ import { formatPageTitle } from '@/lib/seo';
 ---
 
 <MarketingLayout
-  title={formatPageTitle('Nature Morals & Hindi Shayari')}
-  description="Moral thoughts on tree stewardship, separated Hindi Shayari on nature, and a five-year sapling growth example on Treequill."
+  title={formatPageTitle('Nature Morals & 5-Year Example')}
+  description="Moral thoughts on tree stewardship and a five-year sapling growth example on Treequill."
   pathname="/nature-thoughts"
 >
   <article class="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-16">
-    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Nature thoughts & Shayari', href: '/nature-thoughts' }]} />
+    <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Nature thoughts', href: '/nature-thoughts' }]} />
 
     <header class="max-w-3xl space-y-3">
       <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
         Nature &amp; Inspiration
       </p>
       <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">
-        Moral thoughts on nature and Hindi Shayari
+        Moral thoughts on nature &amp; tree stewardship
       </h1>
       <p class="text-base leading-relaxed text-[var(--text-secondary)]">
-        Why protecting saplings after planting day matters — shared through moral reflections on stewardship, dedicated Hindi Shayari on trees, and an example five-year growth timeline.
+        Why protecting saplings after planting day matters — shared through moral reflections on stewardship and an example five-year growth timeline.
       </p>
     </header>
 
-    <div id="hindi-shayari">
-      <NatureWisdomSections />
-    </div>
+    <NatureWisdomSections />
 
     <section class="border-t border-[var(--border-color)] pt-8">
       <GrowthJourneyExample />

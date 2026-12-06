@@ -16,13 +16,6 @@ export interface NatureMoralThought {
   reflection: string;
 }
 
-export interface HindiShayari {
-  id: string;
-  title: string;
-  lines: [string, string];
-  meaning: string;
-}
-
 export const GROWTH_JOURNEY_EXAMPLES: GrowthExampleStage[] = [
   {
     id: 'day-1',
@@ -112,62 +105,5 @@ export const NATURE_MORAL_THOUGHTS: NatureMoralThought[] = [
     quote: 'We do not inherit healthy soil and green streets from our elders alone — we borrow them from our children.',
     reflection:
       'Recording and caring for local trees leaves honest proof of stewardship behind.'
-  }
-];
-
-export const HINDI_NATURE_SHAYARI: HindiShayari[] = [
-  {
-    id: 'shayari-saaya',
-    title: 'धूप और साया',
-    lines: [
-      'धूप में जो सबके लिए साया बन जाए,',
-      'काश हर हाथ वैसा एक दरख़्त लगाए।'
-    ],
-    meaning: 'May every hand plant a tree that grows into cool shade for everyone walking under the blazing sun.'
-  },
-  {
-    id: 'shayari-paudha',
-    title: 'नन्हा पौधा',
-    lines: [
-      'आज नन्हा सा पौधा जो मिट्टी में सँवारा है,',
-      'कल यही थके मुसाफ़िर का सबसे सच्चा सहारा है।'
-    ],
-    meaning: 'The tiny sapling we nurture in soil today becomes a weary traveler’s truest shelter tomorrow.'
-  },
-  {
-    id: 'shayari-hariyali',
-    title: 'हरियाली का पैग़ाम',
-    lines: [
-      'पत्तों से सरसराती हवा ये पैग़ाम लाती है,',
-      'जहाँ हरियाली ज़िंदा रहे, वहीं ज़िंदगी मुस्कुराती है।'
-    ],
-    meaning: 'The wind rustling through green leaves whispers one truth — wherever greenery thrives, life itself smiles.'
-  },
-  {
-    id: 'shayari-saans',
-    title: 'पानी और हिफ़ाज़त',
-    lines: [
-      'एक बूंद पानी और थोड़ी सी हिफ़ाज़त दे दो इन्हें,',
-      'ये बेज़ुबान पेड़ सदियों तक तुम्हारी नस्लों को साँस देंगे।'
-    ],
-    meaning: 'Offer these silent trees a drop of water and gentle protection today, and they will gift breath to generations.'
-  },
-  {
-    id: 'shayari-irada',
-    title: 'बोने वाले का इरादा',
-    lines: [
-      'कुल्हाड़ी से ज़्यादा ताक़तवर होता है बोने वाले का इरादा,',
-      'एक बीज भी उजड़े मैदान को जंगल बनाने का रखता है वादा।'
-    ],
-    meaning: 'Stronger than any axe is the resolve of a planter — even a single seed holds the promise of a living forest.'
-  },
-  {
-    id: 'shayari-jaden',
-    title: 'गहरी जड़ें',
-    lines: [
-      'जड़ें गहरी हों तो आँधियाँ भी सिर झुका देती हैं,',
-      'सब्र से सींचा गया दरख़्त हर मौसम में जीवन बचा लेता है।'
-    ],
-    meaning: 'When roots grow deep, even fierce storms bow; a tree watered with patience shelters life in every season.'
   }
 ];

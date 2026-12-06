@@ -16,7 +16,7 @@ export const siteConfig = {
   themeColor: '#163020',
   googleSiteVerification: 'YpmdCWM_Avm8Omo8lYHze7GQWBo_KZ5gbqUBDCg6AWY',
   emails: {
-    support: 'kavachavyhua@gmail.com',
+    support: 'kavachavyuha@gmail.com',
     contact: 'hello@treequill.com',
     privacy: 'privacy@treequill.com'
   },
@@ -77,7 +77,7 @@ export const siteConfig = {
     product: [
       { label: 'How it works', href: '/how-it-works' },
       { label: 'Community growth feed', href: '/leaderboard' },
-      { label: 'Nature morals & Shayari', href: '/nature-thoughts' },
+      { label: 'Nature morals & 5-year example', href: '/nature-thoughts' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Species guides', href: '/trees' },
       { label: 'Planting guides', href: '/guides' },
