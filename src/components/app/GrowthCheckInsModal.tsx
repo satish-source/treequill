@@ -2,6 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import {
   getSupabaseClient,
   type GrowthCheckInRow,
+  type PlantCondition,
   type PlantingRecordRow,
   type PlanTier
 } from '@/lib/supabase';
@@ -9,6 +10,8 @@ import {
   CHECKIN_STATUSES,
   LOSS_CAUSES,
   LOSS_CAUSE_LABELS,
+  PLANT_CONDITIONS,
+  PLANT_CONDITION_LABELS,
   checkInSchema
 } from '@/lib/validation/schemas';
 import { toSafeErrorMessage } from '@/lib/errors';
@@ -35,10 +38,13 @@ export function GrowthCheckInsModal({
   const [loading, setLoading] = useState(true);
   const [checkedAt, setCheckedAt] = useState(new Date().toISOString().slice(0, 10));
   const [status, setStatus] = useState<'thriving' | 'healthy' | 'stressed' | 'damaged' | 'dead'>('healthy');
+  const [growthStage, setGrowthStage] = useState<PlantCondition>(record.condition);
   const [survivedCount, setSurvivedCount] = useState(String(record.trees_count));
   const [heightCm, setHeightCm] = useState('');
   const [lossCause, setLossCause] = useState<string>('');
   const [archiveLostSpot, setArchiveLostSpot] = useState(false);
+  const [isPublicSpot, setIsPublicSpot] = useState(record.is_public);
+  const [togglingPublic, setTogglingPublic] = useState(false);
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -81,12 +87,30 @@ export function GrowthCheckInsModal({
     loadTimeline();
   }, [record.id]);
 
+  async function handleTogglePublic() {
+    setError(null);
+    setTogglingPublic(true);
+    const nextPublic = !isPublicSpot;
+    const { error: pubErr } = await getSupabaseClient()
+      .from('plantings')
+      .update({ is_public: nextPublic })
+      .eq('id', record.id);
+    setTogglingPublic(false);
+    if (pubErr) {
+      setError(toSafeErrorMessage(pubErr));
+      return;
+    }
+    setIsPublicSpot(nextPublic);
+    onUpdated?.();
+  }
+
   async function handleAddCheckIn(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     const parsed = checkInSchema.safeParse({
       checkedAt,
       status,
+      growthStage,
       survivedCount,
       heightCm: heightCm || null,
       lossCause: showLossCause && lossCause ? lossCause : null,
@@ -106,6 +130,7 @@ export function GrowthCheckInsModal({
           planting_id: record.id,
           checked_at: parsed.data.checkedAt,
           status: parsed.data.status,
+          growth_stage: parsed.data.growthStage ?? growthStage,
           survived_count: parsed.data.survivedCount,
           height_cm: typeof parsed.data.heightCm === 'number' ? parsed.data.heightCm : null,
           loss_cause: parsed.data.lossCause ?? null,
@@ -139,7 +164,6 @@ export function GrowthCheckInsModal({
           .update({ site_status: 'lost_archived' })
           .eq('id', record.id);
         if (archErr) throw archErr;
-        onUpdated?.();
       }
 
       setNotes('');
@@ -147,6 +171,7 @@ export function GrowthCheckInsModal({
       setLossCause('');
       setArchiveLostSpot(false);
       setPhoto(null);
+      onUpdated?.();
       await loadTimeline();
     } catch (err) {
       setError(toSafeErrorMessage(err));
@@ -184,17 +209,61 @@ export function GrowthCheckInsModal({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+          <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-3.5 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Growth stage progression: {PLANT_CONDITION_LABELS[growthStage] || growthStage}
+              </span>
+              <button
+                type="button"
+                disabled={togglingPublic}
+                onClick={handleTogglePublic}
+                className="rounded border border-[var(--border-color)] px-2.5 py-1 font-medium hover:bg-[var(--bg-subtle)]"
+              >
+                {togglingPublic
+                  ? 'Updating...'
+                  : isPublicSpot
+                    ? 'Public updates: ON (click to make private)'
+                    : 'Share updates on Community Feed'}
+              </button>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              {PLANT_CONDITIONS.map((stage, idx) => {
+                const currentIdx = PLANT_CONDITIONS.findIndex((s) => s.value === growthStage);
+                const reached = currentIdx >= 0 && idx <= currentIdx;
+                return (
+                  <div
+                    key={stage.value}
+                    className={`rounded px-2 py-1 text-center text-[11px] font-medium border ${
+                      stage.value === growthStage
+                        ? 'border-[#163020] bg-[#163020] text-white dark:border-[#52b788] dark:bg-[#52b788] dark:text-[#0f1a13]'
+                        : reached
+                          ? 'border-[#2E6F40]/40 bg-[#2E6F40]/15 text-[#2E6F40] dark:text-[#74C69D]'
+                          : 'border-[var(--border-color)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {stage.label}
+                  </div>
+                );
+              })}
+            </div>
+            {isPublicSpot && (
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Other users can follow this tree&apos;s stage updates on the Community Feed &amp; QR link (if your public profile is enabled in Settings).
+              </p>
+            )}
+          </div>
 
-        <form onSubmit={handleAddCheckIn} className="mb-6 space-y-3 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4">
+          <form onSubmit={handleAddCheckIn} className="space-y-3 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-sm">Add follow-up check-in or damage report</h3>
+            <h3 className="font-semibold text-sm">Log growth stage or damage update</h3>
             {plan === 'free' && (
               <span className="text-[11px] text-[var(--text-secondary)]">
-                Free plan includes up to 15 text/incident check-ins per planting
+                Free plan includes up to 15 text/stage updates per planting
               </span>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-5">
             <label className="text-xs font-medium">
               Date
               <input
@@ -205,7 +274,21 @@ export function GrowthCheckInsModal({
               />
             </label>
             <label className="text-xs font-medium">
-              Condition
+              Growth stage
+              <select
+                value={growthStage}
+                onChange={(e) => setGrowthStage(e.target.value as PlantCondition)}
+                className="mt-1 w-full rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-2 py-1.5 text-sm"
+              >
+                {PLANT_CONDITIONS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Health
               <select
                 value={status}
                 onChange={(e) => handleStatusChange(e.target.value as typeof status)}
@@ -335,6 +418,11 @@ export function GrowthCheckInsModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold capitalize">{ci.status}</span>
+                      {ci.growth_stage && (
+                        <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 text-[11px] font-medium text-[#2E6F40] dark:text-[#74C69D]">
+                          Stage: {PLANT_CONDITION_LABELS[ci.growth_stage] || ci.growth_stage}
+                        </span>
+                      )}
                       {ci.loss_cause && (
                         <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                           {LOSS_CAUSE_LABELS[ci.loss_cause] || ci.loss_cause}

@@ -72,6 +72,8 @@ export function PlantingFormModal({
   );
   const [archivePreviousSpot, setArchivePreviousSpot] = useState(true);
   const [isPublic, setIsPublic] = useState(sourceRecord?.is_public ?? false);
+  const [scheduleReminder, setScheduleReminder] = useState(!editingRecord);
+  const [reminderDays, setReminderDays] = useState(30);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -228,12 +230,30 @@ export function PlantingFormModal({
         if (photoMetaErr) throw photoMetaErr;
       }
 
+      let reminderNote = '';
+      if (!editingRecord && scheduleReminder && savedId) {
+        const speciesMatch = speciesList.find((s) => s.id === parsed.data.speciesId);
+        const label = speciesMatch?.common_name || parsed.data.customSpeciesName || 'your tree';
+        const nextDue = new Date(Date.now() + reminderDays * 86400000).toISOString();
+        const { error: remErr } = await supabase.from('reminders').insert({
+          planting_id: savedId,
+          type: 'checkin',
+          title: `Log growth stage update for ${label}`,
+          scheduled_for: nextDue,
+          recurrence_days: reminderDays,
+          notes: 'Check survival, height, and update current growth stage.'
+        });
+        if (remErr) {
+          reminderNote = ' (Auto-reminder skipped: Free 3-reminder limit reached.)';
+        }
+      }
+
       onSaved(
-        editingRecord
+        (editingRecord
           ? 'Planting record updated.'
           : isReplant
             ? 'Replacement planting saved at the same spot.'
-            : 'Planting record saved.'
+            : 'Planting record saved.') + reminderNote
       );
     } catch (err) {
       setError(toSafeErrorMessage(err));
@@ -531,8 +551,36 @@ export function PlantingFormModal({
               onChange={(e) => setIsPublic(e.target.checked)}
               className="rounded border-[var(--border-color)]"
             />
-            <span>Include this planting on my opt-in public profile (coordinates stay hidden unless shared)</span>
+            <span>
+              Share this planting &amp; its stage updates on the Community Feed and public profile (coordinates stay hidden)
+            </span>
           </label>
+
+          {!editingRecord && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={scheduleReminder}
+                  onChange={(e) => setScheduleReminder(e.target.checked)}
+                  className="rounded border-[var(--border-color)]"
+                />
+                <span>Remind me to update growth stage every</span>
+              </label>
+              <select
+                aria-label="Growth reminder interval"
+                disabled={!scheduleReminder}
+                value={reminderDays}
+                onChange={(e) => setReminderDays(Number(e.target.value))}
+                className="rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-2 py-1 text-xs disabled:opacity-50"
+              >
+                <option value={14}>14 days</option>
+                <option value={30}>30 days</option>
+                <option value={60}>60 days</option>
+                <option value={90}>90 days</option>
+              </select>
+            </div>
+          )}
 
           </div>
 

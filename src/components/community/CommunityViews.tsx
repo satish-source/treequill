@@ -1,7 +1,38 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
-import { PROTECTION_LABELS, SITE_STATUS_LABELS } from '@/lib/validation/schemas';
+import {
+  CHECKIN_STATUS_LABELS,
+  LOSS_CAUSE_LABELS,
+  PLANT_CONDITION_LABELS,
+  PROTECTION_LABELS,
+  SITE_STATUS_LABELS
+} from '@/lib/validation/schemas';
 import { siteConfig } from '@/config/site';
+
+interface PublicTimelineEntry {
+  id: string;
+  checkedAt: string;
+  status: string;
+  growthStage: string | null;
+  survivedCount: number;
+  heightCm: number | null;
+  lossCause: string | null;
+  notes: string | null;
+}
+
+interface PublicPlantingItem {
+  id: string;
+  speciesName: string;
+  scientificName: string | null;
+  treesCount: number;
+  condition: string;
+  protectionType: string;
+  siteStatus: string;
+  plantingDate: string;
+  locationName: string | null;
+  replantedFromId: string | null;
+  timeline?: PublicTimelineEntry[];
+}
 
 interface PublicProfileData {
   username: string;
@@ -12,6 +43,60 @@ interface PublicProfileData {
   joinedAt: string;
   totalTrees: number;
   uniqueSpecies: number;
+  publicPlantings?: PublicPlantingItem[];
+}
+
+function PublicStageTimeline({
+  timeline = [],
+  plantingDate,
+  treesCount
+}: {
+  timeline?: PublicTimelineEntry[];
+  plantingDate: string;
+  treesCount: number;
+}) {
+  return (
+    <ol className="space-y-2.5 border-l-2 border-[#2E6F40]/40 pl-3.5 text-xs">
+      <li className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+            Initial planting ({treesCount} tree{treesCount === 1 ? '' : 's'})
+          </span>
+          <span className="text-[var(--text-secondary)]">{plantingDate}</span>
+        </div>
+      </li>
+      {timeline.map((entry) => (
+        <li
+          key={entry.id}
+          className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-2.5 space-y-1"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {entry.growthStage && (
+                <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+                  Stage: {PLANT_CONDITION_LABELS[entry.growthStage] || entry.growthStage}
+                </span>
+              )}
+              <span className="font-semibold capitalize">
+                {CHECKIN_STATUS_LABELS[entry.status] || entry.status}
+              </span>
+              {entry.lossCause && (
+                <span className="rounded bg-amber-500/15 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-300">
+                  {LOSS_CAUSE_LABELS[entry.lossCause] || entry.lossCause}
+                </span>
+              )}
+            </div>
+            <span className="text-[var(--text-secondary)]">{entry.checkedAt}</span>
+          </div>
+          <p className="text-[var(--text-secondary)]">
+            Survived: {entry.survivedCount}/{treesCount}
+            {entry.heightCm !== null && entry.heightCm !== undefined ? ` • Height: ${entry.heightCm} cm` : ''}
+          </p>
+          {entry.notes && <p className="text-sm text-[var(--text-primary)]">{entry.notes}</p>}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function PublicProfileView() {
@@ -82,6 +167,50 @@ export function PublicProfileView() {
         </dl>
       </div>
 
+      {(profile.publicPlantings?.length || 0) > 0 && (
+        <div className="space-y-4">
+          <h3 className="font-serif-display text-xl font-bold">Public plantings &amp; growth stages</h3>
+          {profile.publicPlantings!.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-3"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-serif-display text-lg font-bold">
+                    {item.speciesName} ({item.treesCount})
+                  </h4>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Planted {item.plantingDate}
+                    {item.locationName ? ` • ${item.locationName}` : ''}
+                    {item.protectionType !== 'none'
+                      ? ` • ${PROTECTION_LABELS[item.protectionType] || item.protectionType}`
+                      : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-[#2E6F40]/15 px-2.5 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+                    Current stage: {PLANT_CONDITION_LABELS[item.condition] || item.condition}
+                  </span>
+                  <a
+                    href={`/verify?tree=${encodeURIComponent(item.id)}`}
+                    className="text-xs font-semibold text-[var(--accent-secondary)] underline"
+                  >
+                    Share link
+                  </a>
+                </div>
+              </div>
+
+              <PublicStageTimeline
+                timeline={item.timeline}
+                plantingDate={item.plantingDate}
+                treesCount={item.treesCount}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
       <p className="text-xs text-[var(--text-secondary)]">
         Powered by{' '}
         <a href={siteConfig.siteUrl} className="font-semibold text-[var(--accent-secondary)] underline">
@@ -118,6 +247,7 @@ interface VerifiedTreeData {
   locationName: string | null;
   planterName: string | null;
   planterHandle: string | null;
+  timeline?: PublicTimelineEntry[];
 }
 
 export function CertificateVerifier() {
@@ -271,14 +401,31 @@ export function CertificateVerifier() {
               </dd>
             </div>
             <div>
+              <dt className="text-xs text-[var(--text-secondary)]">Current growth stage</dt>
+              <dd className="font-semibold">
+                {PLANT_CONDITION_LABELS[treeData.condition] || treeData.condition}
+              </dd>
+            </div>
+            <div>
               <dt className="text-xs text-[var(--text-secondary)]">Latest check-in</dt>
               <dd className="font-semibold capitalize">
                 {treeData.latestStatus
-                  ? `${treeData.latestStatus} (${treeData.latestCheckedAt})`
+                  ? `${CHECKIN_STATUS_LABELS[treeData.latestStatus] || treeData.latestStatus} (${treeData.latestCheckedAt})`
                   : 'Initial planting logged'}
               </dd>
             </div>
           </dl>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              Stage-by-stage growth timeline
+            </h3>
+            <PublicStageTimeline
+              timeline={treeData.timeline}
+              plantingDate={treeData.plantingDate}
+              treesCount={treeData.treesCount}
+            />
+          </div>
 
           {treeData.replantedFromId && (
             <p className="rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
@@ -329,8 +476,32 @@ interface LeaderboardRow {
   streak_weeks: number;
 }
 
+interface CommunityFeedEvent {
+  event_id: string;
+  event_type: 'stage_update' | 'planted';
+  planting_id: string;
+  username: string;
+  display_name: string;
+  species_name: string;
+  trees_count: number;
+  planting_date: string;
+  current_stage: string;
+  stage_at_event: string;
+  status: string | null;
+  survived_count: number;
+  height_cm: number | null;
+  loss_cause: string | null;
+  protection_type: string;
+  site_status: string;
+  location_name: string | null;
+  notes: string | null;
+  event_date: string;
+}
+
 export function LeaderboardView() {
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [feed, setFeed] = useState<CommunityFeedEvent[]>([]);
+  const [feedFilter, setFeedFilter] = useState<'all' | 'stage_update' | 'planted'>('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -338,54 +509,165 @@ export function LeaderboardView() {
       setLoading(false);
       return;
     }
-    getSupabaseClient()
-      .rpc('get_public_leaderboard', { p_limit: 25, p_offset: 0 })
-      .then(({ data }) => {
-        setRows((data || []) as LeaderboardRow[]);
-        setLoading(false);
-      });
+    const supabase = getSupabaseClient();
+    Promise.all([
+      supabase.rpc('get_community_growth_feed', { p_limit: 24, p_offset: 0 }),
+      supabase.rpc('get_public_leaderboard', { p_limit: 25, p_offset: 0 })
+    ]).then(([feedRes, lbRes]) => {
+      if (!feedRes.error) setFeed((feedRes.data || []) as CommunityFeedEvent[]);
+      if (!lbRes.error) setRows((lbRes.data || []) as LeaderboardRow[]);
+      setLoading(false);
+    });
   }, []);
 
-  if (loading) return <p className="text-sm text-[var(--text-secondary)]">Loading opt-in community leaderboard...</p>;
+  if (loading) return <p className="text-sm text-[var(--text-secondary)]">Loading community growth feed...</p>;
 
-  if (rows.length === 0) {
-    return (
-      <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-secondary)]">
-        No opted-in public planters yet. Enable your public profile in Account Settings to appear here.
-      </div>
-    );
-  }
+  const visibleFeed =
+    feedFilter === 'all' ? feed : feed.filter((item) => item.event_type === feedFilter);
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)]">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-[var(--border-color)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)]">
-            <th className="p-3">#</th>
-            <th className="p-3">Planter</th>
-            <th className="p-3">Location</th>
-            <th className="p-3">Public Trees</th>
-            <th className="p-3">Species</th>
-            <th className="p-3">Streak</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--border-color)]">
-          {rows.map((r, i) => (
-            <tr key={r.username}>
-              <td className="p-3 font-semibold">{i + 1}</td>
-              <td className="p-3">
-                <a href={`/u/${r.username}`} className="font-semibold text-[var(--accent-secondary)] underline">
-                  {r.display_name}
-                </a>
-              </td>
-              <td className="p-3 text-[var(--text-secondary)]">{r.location || '—'}</td>
-              <td className="p-3 font-semibold">{Number(r.total_trees).toLocaleString()}</td>
-              <td className="p-3">{r.unique_species}</td>
-              <td className="p-3">{r.streak_weeks} wk</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-10">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif-display text-2xl font-bold">Live community growth journal</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Stage-by-stage growth updates shared publicly by opted-in planters. Want yours listed? Enable Public Profile in Settings and mark a planting public.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {(
+              [
+                ['all', 'All updates'],
+                ['stage_update', 'Stage updates'],
+                ['planted', 'New plantings']
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setFeedFilter(val)}
+                className={`rounded-md px-3 py-1.5 font-medium border ${
+                  feedFilter === val
+                    ? 'border-[#163020] bg-[#163020] text-white dark:border-[#52b788] dark:bg-[#52b788] dark:text-[#0f1a13]'
+                    : 'border-[var(--border-color)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visibleFeed.length === 0 ? (
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-secondary)]">
+            No public growth updates match this filter yet. Enable your public profile in Settings and tick &ldquo;Share on Community Feed&rdquo; on a planting to inspire other growers.
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {visibleFeed.map((ev) => (
+              <article
+                key={`${ev.event_type}-${ev.event_id}`}
+                className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-2.5 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <a
+                    href={`/u?handle=${encodeURIComponent(ev.username)}`}
+                    className="font-semibold text-[var(--accent-secondary)] underline"
+                  >
+                    {ev.display_name} (@{ev.username})
+                  </a>
+                  <span className="text-[var(--text-secondary)]">{ev.event_date}</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-serif-display text-lg font-bold">
+                    {ev.species_name} ({ev.trees_count})
+                  </h3>
+                  <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+                    {ev.event_type === 'planted' ? 'Planted: ' : 'Stage: '}
+                    {PLANT_CONDITION_LABELS[ev.stage_at_event] || ev.stage_at_event}
+                  </span>
+                  {ev.status && (
+                    <span className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-medium capitalize">
+                      {CHECKIN_STATUS_LABELS[ev.status] || ev.status}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
+                  <span>Survived: {ev.survived_count}/{ev.trees_count}</span>
+                  {ev.height_cm !== null && ev.height_cm !== undefined && <span>• Height: {ev.height_cm} cm</span>}
+                  {ev.protection_type !== 'none' && (
+                    <span>• Guard: {PROTECTION_LABELS[ev.protection_type] || ev.protection_type}</span>
+                  )}
+                  {ev.location_name && <span>• {ev.location_name}</span>}
+                </div>
+
+                {ev.loss_cause && (
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                    Incident cause: {LOSS_CAUSE_LABELS[ev.loss_cause] || ev.loss_cause}
+                  </p>
+                )}
+
+                {ev.notes && <p className="text-sm text-[var(--text-secondary)]">{ev.notes}</p>}
+
+                <div className="pt-1">
+                  <a
+                    href={`/verify?tree=${encodeURIComponent(ev.planting_id)}`}
+                    className="text-xs font-semibold text-[var(--accent-secondary)] underline"
+                  >
+                    View full growth timeline &rarr;
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-serif-display text-2xl font-bold">Opt-in planter leaderboard</h2>
+        {rows.length === 0 ? (
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-sm text-[var(--text-secondary)]">
+            No opted-in public planters yet. Enable your public profile in Account Settings to appear here.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)]">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-color)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)]">
+                  <th className="p-3">#</th>
+                  <th className="p-3">Planter</th>
+                  <th className="p-3">Location</th>
+                  <th className="p-3">Public Trees</th>
+                  <th className="p-3">Species</th>
+                  <th className="p-3">Streak</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-color)]">
+                {rows.map((r, i) => (
+                  <tr key={r.username}>
+                    <td className="p-3 font-semibold">{i + 1}</td>
+                    <td className="p-3">
+                      <a
+                        href={`/u?handle=${encodeURIComponent(r.username)}`}
+                        className="font-semibold text-[var(--accent-secondary)] underline"
+                      >
+                        {r.display_name}
+                      </a>
+                    </td>
+                    <td className="p-3 text-[var(--text-secondary)]">{r.location || '—'}</td>
+                    <td className="p-3 font-semibold">{Number(r.total_trees).toLocaleString()}</td>
+                    <td className="p-3">{r.unique_species}</td>
+                    <td className="p-3">{r.streak_weeks} wk</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

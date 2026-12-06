@@ -76,6 +76,7 @@ export const siteConfig = {
   footer: {
     product: [
       { label: 'How it works', href: '/how-it-works' },
+      { label: 'Community growth feed', href: '/leaderboard' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Species guides', href: '/trees' },
       { label: 'Planting guides', href: '/guides' },

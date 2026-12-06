@@ -5,16 +5,16 @@ import { formatPageTitle } from '@/lib/seo';
 ---
 
 <MarketingLayout
-  title={formatPageTitle('Community Leaderboard')}
-  description="Opt-in public planters and planting streaks on Treequill."
+  title={formatPageTitle('Community Growth Feed & Leaderboard')}
+  description="Follow stage-by-stage tree growth updates and opt-in public planters on Treequill."
   pathname="/leaderboard"
   noindex={true}
 >
   <section class="mx-auto max-w-5xl px-4 py-12 sm:px-6 space-y-6">
     <div>
-      <h1 class="font-serif-display text-3xl font-bold">Opt-in planting leaderboard</h1>
+      <h1 class="font-serif-display text-3xl font-bold">Community growth feed &amp; leaderboard</h1>
       <p class="mt-2 text-sm text-[var(--text-secondary)]">
-        Includes only users who explicitly enabled a public profile and marked plantings public.
+        Follow real stage-by-stage growth updates shared publicly by opted-in planters. Private coordinates are always hidden.
       </p>
     </div>
     <LeaderboardView client:only="react" />

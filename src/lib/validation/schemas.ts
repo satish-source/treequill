@@ -81,6 +81,8 @@ function buildLabelMap(items: ReadonlyArray<{ value: string; label: string }>): 
   return Object.fromEntries(items.map((item) => [item.value, item.label]));
 }
 
+export const PLANT_CONDITION_LABELS = buildLabelMap(PLANT_CONDITIONS);
+export const CHECKIN_STATUS_LABELS = buildLabelMap(CHECKIN_STATUSES);
 export const PROTECTION_LABELS = buildLabelMap(PROTECTION_TYPES);
 export const LOSS_CAUSE_LABELS = buildLabelMap(LOSS_CAUSES);
 export const SITE_STATUS_LABELS = buildLabelMap(SITE_STATUSES);
@@ -134,6 +136,10 @@ export const plantingSchema = z
 export const checkInSchema = z.object({
   checkedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(['thriving', 'healthy', 'stressed', 'damaged', 'dead']),
+  growthStage: z
+    .enum(['seed', 'seedling', 'sapling', 'young_tree', 'mature_tree', 'old_growth'])
+    .nullable()
+    .optional(),
   survivedCount: z.coerce.number().int().min(0, 'Survived count cannot be negative.'),
   heightCm: z.union([z.coerce.number().min(0).max(15000), z.literal(''), z.null()]).optional(),
   lossCause: z

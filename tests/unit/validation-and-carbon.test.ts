@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PLANT_CONDITION_LABELS,
   checkInSchema,
   plantingSchema,
   passwordSchema,
@@ -147,6 +148,25 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
     });
     expect(incident.success).toBe(true);
     if (incident.success) expect(incident.data.lossCause).toBe('animal_grazing');
+
+    const stageUpdate = checkInSchema.safeParse({
+      checkedAt: '2026-12-20',
+      status: 'thriving',
+      growthStage: 'young_tree',
+      survivedCount: 1,
+      heightCm: 145
+    });
+    expect(stageUpdate.success).toBe(true);
+    if (stageUpdate.success) expect(stageUpdate.data.growthStage).toBe('young_tree');
+    expect(PLANT_CONDITION_LABELS.young_tree).toBe('Young Tree');
+
+    const badStage = checkInSchema.safeParse({
+      checkedAt: '2026-12-20',
+      status: 'thriving',
+      growthStage: 'giant_beanstalk',
+      survivedCount: 1
+    });
+    expect(badStage.success).toBe(false);
   });
 
   it('includes protection guard and generates printable QR stake tag PDF bytes', async () => {

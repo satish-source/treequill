@@ -121,6 +121,7 @@ export interface GrowthCheckInRow {
   user_id: string;
   checked_at: string;
   status: CheckInStatus;
+  growth_stage?: PlantCondition | null;
   survived_count: number;
   height_cm: number | null;
   loss_cause?: LossCause | null;
