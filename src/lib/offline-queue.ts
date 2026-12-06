@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { PlantCondition, PlantUse } from './supabase';
+import type { PlantCondition, PlantUse, ProtectionType } from './supabase';
 
 export interface QueuedPlantingPayload {
   clientMutationId: string;
@@ -7,6 +7,7 @@ export interface QueuedPlantingPayload {
   customSpeciesName: string | null;
   condition: PlantCondition;
   purpose: PlantUse;
+  protectionType?: ProtectionType;
   treesCount: number;
   plantingDate: string;
   latitude: number;
@@ -15,6 +16,7 @@ export interface QueuedPlantingPayload {
   notes: string | null;
   isPublic: boolean;
   organizationId: string | null;
+  replantedFromId?: string | null;
   queuedAt: string;
 }
 

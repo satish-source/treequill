@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Supercluster from 'supercluster';
 import type { PlantingRecordRow } from '@/lib/supabase';
+import { PROTECTION_LABELS, SITE_STATUS_LABELS } from '@/lib/validation/schemas';
 
 interface MapViewProps {
   records?: PlantingRecordRow[];
@@ -118,7 +119,9 @@ export function LeafletMap({
         treesCount: r.trees_count,
         speciesName: r.species?.common_name ?? r.custom_species_name ?? 'Tree',
         plantingDate: r.planting_date,
-        locationName: r.location_name ?? ''
+        locationName: r.location_name ?? '',
+        protectionType: r.protection_type ?? 'none',
+        siteStatus: r.site_status ?? 'active'
       },
       geometry: {
         type: 'Point' as const,
@@ -168,10 +171,15 @@ export function LeafletMap({
           const treesCount = Number(props.treesCount || 1);
           const plantingDate = escapeHtml(String(props.plantingDate || ''));
           const locationName = escapeHtml(String(props.locationName || ''));
+          const guardKey = String(props.protectionType || 'none');
+          const guardLabel = escapeHtml(PROTECTION_LABELS[guardKey] || guardKey);
+          const siteStatusKey = String(props.siteStatus || 'active');
+          const siteStatusLabel = escapeHtml(SITE_STATUS_LABELS[siteStatusKey] || siteStatusKey);
+          const markerColor = siteStatusKey === 'active' ? '#2E6F40' : '#9C5A3C';
 
           const icon = L.divIcon({
             className: 'treequill-marker',
-            html: `<div style="width:14px;height:14px;border-radius:9999px;background:#2E6F40;border:2px solid #FAF9F6;box-shadow:0 1px 4px rgba(0,0,0,.3);"></div>`,
+            html: `<div style="width:14px;height:14px;border-radius:9999px;background:${markerColor};border:2px solid #FAF9F6;box-shadow:0 1px 4px rgba(0,0,0,.3);"></div>`,
             iconSize: [14, 14],
             iconAnchor: [7, 7]
           });
@@ -180,7 +188,9 @@ export function LeafletMap({
             <div style="font-family:sans-serif;font-size:13px;line-height:1.4;">
               <strong>${speciesName}</strong> (${treesCount} tree${treesCount === 1 ? '' : 's'})<br/>
               ${locationName ? `<span>${locationName}</span><br/>` : ''}
-              <span style="color:#4b584f;">Planted: ${plantingDate}</span>
+              <span style="color:#4b584f;">Planted: ${plantingDate}</span><br/>
+              <span style="color:#4b584f;">Guard: ${guardLabel}</span>
+              ${siteStatusKey !== 'active' ? `<br/><span style="color:#9C5A3C;font-weight:600;">Status: ${siteStatusLabel}</span>` : ''}
             </div>`;
           L.marker([lat, lng], { icon }).bindPopup(popupHtml).addTo(group);
         }

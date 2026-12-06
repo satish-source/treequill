@@ -9,7 +9,7 @@ const pricingFaqs = [
   {
     question: 'Are plan limits enforced securely?',
     answer:
-      'Yes. Limits such as the 25-tree Free cap, photo uploads, growth check-ins, and organization seat limits are enforced directly inside PostgreSQL Row Level Security policies and triggers.'
+      'Yes. Limits such as the 25-tree active Free cap, photo uploads, per-tree check-in caps, and organization seat limits are enforced directly inside PostgreSQL Row Level Security policies and triggers.'
   },
   {
     question: 'What happens if I cancel Pro or Team?',
@@ -37,7 +37,7 @@ const pricingFaqs = [
     <div class="max-w-2xl">
       <h1 class="font-serif-display text-4xl font-bold">Transparent pricing with no hidden fees</h1>
       <p class="mt-3 text-base text-[var(--text-secondary)]">
-        Start free for up to 25 active trees. Upgrade when you need field photos, growth check-ins, email reminders, certificates, or shared organization workspaces.
+        Start free for up to 25 active trees with tree-guard tracking, printable QR tags, and basic survival check-ins. Upgrade when you need field photos, unlimited timelines, email reminders, certificates, or shared organization workspaces.
       </p>
     </div>
 
@@ -48,11 +48,11 @@ const pricingFaqs = [
           <p class="mt-2 text-4xl font-bold">$0</p>
           <p class="mt-2 text-sm text-[var(--text-secondary)]">{siteConfig.plans.free.summary}</p>
           <ul class="mt-6 space-y-2 text-sm text-[var(--text-secondary)]">
-            <li>• Up to 25 active trees</li>
+            <li>• Up to 25 active trees (archive lost spots free)</li>
             <li>• Built-in 30+ regional species catalog</li>
-            <li>• Interactive Leaflet map & basic counts</li>
-            <li>• Up to 3 in-app reminders</li>
-            <li>• Full JSON account export anytime</li>
+            <li>• Tree-guard tracking &amp; printable QR stake tags</li>
+            <li>• Up to 15 survival/damage check-ins per tree</li>
+            <li>• Interactive Leaflet map, 3 reminders &amp; JSON export</li>
           </ul>
         </div>
         <a href="/signup" class="mt-8 block text-center rounded-md border border-[var(--border-color)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--bg-subtle)]">
@@ -72,11 +72,11 @@ const pricingFaqs = [
           <p class="text-xs text-[var(--text-secondary)]">or ${siteConfig.plans.pro.yearlyUsd}/year</p>
           <p class="mt-2 text-sm text-[var(--text-secondary)]">{siteConfig.plans.pro.summary}</p>
           <ul class="mt-6 space-y-2 text-sm text-[var(--text-secondary)]">
-            <li>• Unlimited trees & custom species</li>
+            <li>• Unlimited trees &amp; custom species</li>
             <li>• Up to 5 photos per planting (5 MB max)</li>
-            <li>• Unlimited growth check-ins & survival rate</li>
-            <li>• Automated email watering & check-up alerts</li>
-            <li>• Verifiable PDF certificates & CSV export</li>
+            <li>• Unlimited growth check-ins &amp; photo timelines</li>
+            <li>• Automated email watering &amp; check-up alerts</li>
+            <li>• Verifiable PDF certificates &amp; CSV export</li>
           </ul>
         </div>
         <a href="/signup" class="mt-8 block text-center rounded-md bg-[#163020] dark:bg-[#52b788] px-4 py-2.5 text-sm font-semibold text-white dark:text-[#0f1a13]">

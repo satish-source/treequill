@@ -11,6 +11,32 @@ export interface CertificatePdfInput {
   organizationName?: string | null;
 }
 
+export interface TreeTagPdfInput {
+  plantingId: string;
+  speciesName: string;
+  scientificName?: string | null;
+  treesCount: number;
+  plantingDate: string;
+  protectionLabel: string;
+  locationName?: string | null;
+}
+
+async function embedQrCodeImage(doc: PDFDocument, url: string) {
+  const qrDataUrl = await QRCode.toDataURL(url, {
+    margin: 1,
+    width: 220,
+    color: { dark: '#163020', light: '#FAF9F6' }
+  });
+  const qrPngBytes = Uint8Array.from(atob(qrDataUrl.split(',')[1] || ''), (c) => c.charCodeAt(0));
+  return doc.embedPng(qrPngBytes);
+}
+
+function truncateWinAnsiText(value: string, maxLen: number): string {
+  const asciiSafe = value.replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (asciiSafe.length <= maxLen) return asciiSafe;
+  return `${asciiSafe.slice(0, Math.max(0, maxLen - 3))}...`;
+}
+
 export async function generateCertificatePdfBytes(input: CertificatePdfInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([842, 595]); // A4 landscape
@@ -133,13 +159,7 @@ export async function generateCertificatePdfBytes(input: CertificatePdfInput): P
   );
 
   // Embed verification QR code
-  const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-    margin: 1,
-    width: 180,
-    color: { dark: '#163020', light: '#FAF9F6' }
-  });
-  const qrPngBytes = Uint8Array.from(atob(qrDataUrl.split(',')[1] || ''), (c) => c.charCodeAt(0));
-  const qrImage = await doc.embedPng(qrPngBytes);
+  const qrImage = await embedQrCodeImage(doc, verifyUrl);
   page.drawImage(qrImage, {
     x: width - 196,
     y: 78,
@@ -252,6 +272,183 @@ export async function generateOrgReportPdfBytes(input: OrgReportPdfInput): Promi
     `*CO2 values are species-stage estimate ranges per ${siteConfig.siteUrl}/methodology and are not certified carbon offsets.`,
     { x: 48, y: 46, size: 8.5, font: sans, color: rgb(0.45, 0.48, 0.46) }
   );
+
+  return doc.save();
+}
+
+function drawTreeTagCard(
+  page: ReturnType<PDFDocument['addPage']>,
+  fonts: {
+    serifBold: Awaited<ReturnType<PDFDocument['embedFont']>>;
+    sans: Awaited<ReturnType<PDFDocument['embedFont']>>;
+    sansBold: Awaited<ReturnType<PDFDocument['embedFont']>>;
+  },
+  qrImage: Awaited<ReturnType<PDFDocument['embedPng']>>,
+  input: TreeTagPdfInput,
+  originY: number
+) {
+  const cardX = 40;
+  const cardWidth = 515;
+  const cardHeight = 340;
+  const headerHeight = 62;
+
+  page.drawRectangle({
+    x: cardX,
+    y: originY,
+    width: cardWidth,
+    height: cardHeight,
+    color: rgb(0.98, 0.976, 0.965),
+    borderColor: rgb(0.086, 0.188, 0.125),
+    borderWidth: 2
+  });
+
+  page.drawRectangle({
+    x: cardX,
+    y: originY + cardHeight - headerHeight,
+    width: cardWidth,
+    height: headerHeight,
+    color: rgb(0.086, 0.188, 0.125)
+  });
+
+  page.drawText(`${siteConfig.brandName.toUpperCase()} PROTECTED SAPLING`, {
+    x: cardX + 20,
+    y: originY + cardHeight - 23,
+    size: 10,
+    font: fonts.sansBold,
+    color: rgb(0.455, 0.776, 0.616)
+  });
+
+  page.drawText('PLEASE DO NOT CUT, MOW, OR UPROOT', {
+    x: cardX + 20,
+    y: originY + cardHeight - 46,
+    size: 15,
+    font: fonts.sansBold,
+    color: rgb(1, 1, 1)
+  });
+
+  const leftX = cardX + 20;
+  let curY = originY + cardHeight - headerHeight - 36;
+
+  page.drawText(truncateWinAnsiText(input.speciesName, 30), {
+    x: leftX,
+    y: curY,
+    size: 22,
+    font: fonts.serifBold,
+    color: rgb(0.086, 0.188, 0.125)
+  });
+
+  if (input.scientificName) {
+    curY -= 18;
+    page.drawText(truncateWinAnsiText(input.scientificName, 38), {
+      x: leftX,
+      y: curY,
+      size: 11,
+      font: fonts.sans,
+      color: rgb(0.294, 0.345, 0.31)
+    });
+  }
+
+  curY -= 30;
+  const details = [
+    `Planted Date: ${input.plantingDate} (${input.treesCount} tree(s))`,
+    `Protection: ${truncateWinAnsiText(input.protectionLabel, 34)}`,
+    input.locationName ? `Site: ${truncateWinAnsiText(input.locationName, 40)}` : null
+  ].filter(Boolean) as string[];
+
+  for (const line of details) {
+    page.drawText(line, {
+      x: leftX,
+      y: curY,
+      size: 11,
+      font: fonts.sansBold,
+      color: rgb(0.14, 0.19, 0.16)
+    });
+    curY -= 20;
+  }
+
+  page.drawRectangle({
+    x: leftX,
+    y: originY + 24,
+    width: 315,
+    height: 62,
+    color: rgb(0.935, 0.955, 0.94),
+    borderColor: rgb(0.18, 0.435, 0.251),
+    borderWidth: 0.75
+  });
+
+  page.drawText('Watered and monitored by a local grower.', {
+    x: leftX + 10,
+    y: originY + 64,
+    size: 10,
+    font: fonts.sansBold,
+    color: rgb(0.086, 0.188, 0.125)
+  });
+  page.drawText('Scan the QR code to check survival status or', {
+    x: leftX + 10,
+    y: originY + 48,
+    size: 9.5,
+    font: fonts.sans,
+    color: rgb(0.25, 0.3, 0.27)
+  });
+  page.drawText('confirm this site is actively cared for.', {
+    x: leftX + 10,
+    y: originY + 34,
+    size: 9.5,
+    font: fonts.sans,
+    color: rgb(0.25, 0.3, 0.27)
+  });
+
+  const qrSize = 132;
+  const qrX = cardX + cardWidth - qrSize - 22;
+  const qrY = originY + 74;
+  page.drawImage(qrImage, { x: qrX, y: qrY, width: qrSize, height: qrSize });
+
+  page.drawText('Scan to verify tree', {
+    x: qrX + 18,
+    y: originY + 52,
+    size: 10,
+    font: fonts.sansBold,
+    color: rgb(0.086, 0.188, 0.125)
+  });
+  page.drawText(`Site ID: ${input.plantingId.slice(0, 8).toUpperCase()}`, {
+    x: qrX + 14,
+    y: originY + 36,
+    size: 8.5,
+    font: fonts.sans,
+    color: rgb(0.35, 0.4, 0.37)
+  });
+}
+
+export async function generateTreeTagPdfBytes(input: TreeTagPdfInput): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]); // A4 portrait with two cut-out tags
+  const serifBold = await doc.embedFont(StandardFonts.TimesRomanBold);
+  const sans = await doc.embedFont(StandardFonts.Helvetica);
+  const sansBold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  const verifyUrl = `${siteConfig.siteUrl}/verify?tree=${encodeURIComponent(input.plantingId)}`;
+  const qrImage = await embedQrCodeImage(doc, verifyUrl);
+
+  drawTreeTagCard(page, { serifBold, sans, sansBold }, qrImage, input, 456);
+
+  // Dashed cut guide between the two tags
+  for (let dashX = 36; dashX < 560; dashX += 14) {
+    page.drawLine({
+      start: { x: dashX, y: 421 },
+      end: { x: Math.min(dashX + 7, 560), y: 421 },
+      thickness: 0.75,
+      color: rgb(0.6, 0.63, 0.61)
+    });
+  }
+  page.drawText('Cut along dotted line - laminate or slip into a clear sleeve before tying to stake', {
+    x: 92,
+    y: 427,
+    size: 8.5,
+    font: sans,
+    color: rgb(0.45, 0.48, 0.46)
+  });
+
+  drawTreeTagCard(page, { serifBold, sans, sansBold }, qrImage, input, 48);
 
   return doc.save();
 }

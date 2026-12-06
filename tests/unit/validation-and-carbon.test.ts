@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { plantingSchema, passwordSchema, profileUpdateSchema } from '@/lib/validation/schemas';
+import {
+  checkInSchema,
+  plantingSchema,
+  passwordSchema,
+  profileUpdateSchema
+} from '@/lib/validation/schemas';
 import { estimateAnnualCo2Range } from '@/lib/carbon';
 import { buildPlantingsCsv } from '@/lib/csv';
 import { toSafeErrorMessage } from '@/lib/errors';
+import { generateTreeTagPdfBytes } from '@/lib/pdf';
 import { SPECIES_GUIDES } from '@/data/species-guides';
 
 describe('Validation, carbon math, CSV, and species catalog', () => {
@@ -104,5 +110,85 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
       expect(sp.howToPlant.length).toBeGreaterThanOrEqual(4);
       expect(sp.faqs.length).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('validates physical protection guards and incident loss causes', () => {
+    const withGuard = plantingSchema.safeParse({
+      customSpeciesName: 'Neem',
+      condition: 'sapling',
+      purpose: 'shade_cooling',
+      protectionType: 'wire_cage',
+      treesCount: 1,
+      plantingDate: '2026-12-06',
+      latitude: 12.97,
+      longitude: 77.59
+    });
+    expect(withGuard.success).toBe(true);
+    if (withGuard.success) expect(withGuard.data.protectionType).toBe('wire_cage');
+
+    const badGuard = plantingSchema.safeParse({
+      customSpeciesName: 'Neem',
+      condition: 'sapling',
+      purpose: 'shade_cooling',
+      protectionType: 'force_field',
+      treesCount: 1,
+      plantingDate: '2026-12-06',
+      latitude: 12.97,
+      longitude: 77.59
+    });
+    expect(badGuard.success).toBe(false);
+
+    const incident = checkInSchema.safeParse({
+      checkedAt: '2026-12-06',
+      status: 'dead',
+      survivedCount: 0,
+      lossCause: 'animal_grazing',
+      notes: 'Goats broke through unfenced corner.'
+    });
+    expect(incident.success).toBe(true);
+    if (incident.success) expect(incident.data.lossCause).toBe('animal_grazing');
+  });
+
+  it('includes protection guard and generates printable QR stake tag PDF bytes', async () => {
+    const csv = buildPlantingsCsv([
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        user_id: 'u1',
+        organization_id: null,
+        species_id: null,
+        custom_species_name: 'Moringa',
+        condition: 'sapling',
+        purpose: 'fruit_production',
+        protection_type: 'bamboo_guard',
+        site_status: 'lost_archived',
+        replanted_from_id: null,
+        trees_count: 1,
+        planting_date: '2026-12-01',
+        latitude: 12.97,
+        longitude: 77.59,
+        location_name: 'Park Gate',
+        notes: null,
+        is_public: false,
+        client_mutation_id: null,
+        deleted_at: null,
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z'
+      }
+    ]);
+    expect(csv).toContain('bamboo_guard');
+    expect(csv).toContain('lost_archived');
+
+    const pdfBytes = await generateTreeTagPdfBytes({
+      plantingId: '11111111-1111-4111-8111-111111111111',
+      speciesName: 'Neem Tree',
+      scientificName: 'Azadirachta indica',
+      treesCount: 1,
+      plantingDate: '2026-12-06',
+      protectionLabel: 'Wire Mesh Cage',
+      locationName: 'North Park'
+    });
+    expect(pdfBytes.byteLength).toBeGreaterThan(1000);
+    const header = new TextDecoder().decode(pdfBytes.slice(0, 5));
+    expect(header).toBe('%PDF-');
   });
 });

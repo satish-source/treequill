@@ -5,16 +5,16 @@ import { formatPageTitle } from '@/lib/seo';
 ---
 
 <MarketingLayout
-  title={formatPageTitle('Verify Certificate')}
-  description="Verify a Treequill tree planting certificate code."
+  title={formatPageTitle('Verify Record or Certificate')}
+  description="Verify a Treequill planting certificate code or scan a physical QR tree stake tag."
   pathname="/verify"
   noindex={true}
 >
   <section class="mx-auto max-w-2xl px-4 py-12 sm:px-6 space-y-6">
     <div>
-      <h1 class="font-serif-display text-3xl font-bold">Verify planting certificate</h1>
+      <h1 class="font-serif-display text-3xl font-bold">Verify planting record or certificate</h1>
       <p class="mt-2 text-sm text-[var(--text-secondary)]">
-        Enter the verification code printed on a Treequill PDF certificate to inspect the recorded tree and species count.
+        Enter a Treequill certificate code (for example, <code class="font-mono">TQ-2026-XXXXXX</code>) or scan a tree stake QR tag to confirm an actively protected planting.
       </p>
     </div>
     <CertificateVerifier client:only="react" />

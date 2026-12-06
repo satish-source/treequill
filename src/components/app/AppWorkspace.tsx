@@ -9,6 +9,7 @@ import {
 } from '@/lib/supabase';
 import { toSafeErrorMessage } from '@/lib/errors';
 import { buildPlantingsCsv, triggerFileDownload } from '@/lib/csv';
+import { PROTECTION_LABELS, SITE_STATUS_LABELS } from '@/lib/validation/schemas';
 import type { UserAnalyticsData } from '@/components/charts/AnalyticsCharts';
 import { PlantingFormModal } from './PlantingFormModal';
 import { GrowthCheckInsModal } from './GrowthCheckInsModal';
@@ -55,17 +56,25 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [conditionFilter, setConditionFilter] = useState('');
+  const [siteStatusFilter, setSiteStatusFilter] = useState('all');
   const [analytics, setAnalytics] = useState<UserAnalyticsData | null>(null);
 
   const [showPlantForm, setShowPlantForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PlantingRecordRow | null>(null);
+  const [replantSource, setReplantSource] = useState<PlantingRecordRow | null>(null);
   const [checkInRecord, setCheckInRecord] = useState<PlantingRecordRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const configured = isSupabaseConfigured();
 
-  async function loadWorkspaceData(uid: string, pageNum = page, search = searchQuery, cond = conditionFilter) {
+  async function loadWorkspaceData(
+    uid: string,
+    pageNum = page,
+    search = searchQuery,
+    cond = conditionFilter,
+    siteStat = siteStatusFilter
+  ) {
     const supabase = getSupabaseClient();
     const from = pageNum * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
@@ -80,6 +89,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
       .range(from, to);
 
     if (cond) query = query.eq('condition', cond);
+    if (siteStat && siteStat !== 'all') query = query.eq('site_status', siteStat);
     if (search.trim()) {
       const term = `%${search.trim()}%`;
       query = query.or(`location_name.ilike.${term},custom_species_name.ilike.${term},notes.ilike.${term}`);
@@ -128,8 +138,8 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
 
   useEffect(() => {
     if (!userId) return;
-    loadWorkspaceData(userId, page, searchQuery, conditionFilter);
-  }, [page, conditionFilter]);
+    loadWorkspaceData(userId, page, searchQuery, conditionFilter, siteStatusFilter);
+  }, [page, conditionFilter, siteStatusFilter]);
 
   function switchTab(next: WorkspaceTab) {
     setTab(next);
@@ -170,6 +180,28 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
     }
     const csv = buildPlantingsCsv((data || []) as PlantingRecordRow[]);
     triggerFileDownload(`treequill-plantings-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
+  }
+
+  async function handleDownloadTreeTag(record: PlantingRecordRow) {
+    try {
+      const { generateTreeTagPdfBytes, downloadPdfBytes } = await import('@/lib/pdf');
+      const speciesName = record.species?.common_name ?? record.custom_species_name ?? 'Tree Sapling';
+      const protectionKey = record.protection_type ?? 'none';
+      const bytes = await generateTreeTagPdfBytes({
+        plantingId: record.id,
+        speciesName,
+        scientificName: record.species?.scientific_name ?? null,
+        treesCount: record.trees_count,
+        plantingDate: record.planting_date,
+        protectionLabel: PROTECTION_LABELS[protectionKey] || protectionKey,
+        locationName: record.location_name
+      });
+      const safeSlug = speciesName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24) || 'tree';
+      downloadPdfBytes(`treequill-qr-tag-${safeSlug}.pdf`, bytes);
+      setToast('QR stake tag PDF downloaded. Print and place it beside your protected sapling.');
+    } catch (err) {
+      setError(toSafeErrorMessage(err));
+    }
   }
 
   async function handleSignOut() {
@@ -227,6 +259,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
             type="button"
             onClick={() => {
               setEditingRecord(null);
+              setReplantSource(null);
               setShowPlantForm(true);
             }}
             className="rounded-md bg-[#163020] dark:bg-[#52b788] px-4 py-2 text-sm font-semibold text-white dark:text-[#0f1a13]"
@@ -300,8 +333,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Trees Logged</p>
+              <p className="text-xs text-[var(--text-secondary)]">Active Trees</p>
               <p className="mt-1 font-serif-display text-2xl font-bold">{(analytics?.totalTrees ?? 0).toLocaleString()}</p>
+              {(analytics?.totalLostTrees ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                  {analytics?.totalLostTrees} archived lost / replanted
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
               <p className="text-xs text-[var(--text-secondary)]">Planting Events</p>
@@ -325,7 +363,14 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
             <div>
               <h2 className="font-serif-display text-lg font-bold mb-3">Planting sites map</h2>
               <Suspense fallback={<div className="h-72 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 text-xs">Loading map...</div>}>
-                <LeafletMap records={plantings} heightClass="h-72" />
+                <LeafletMap
+                  records={
+                    siteStatusFilter === 'all'
+                      ? plantings.filter((p) => (p.site_status ?? 'active') === 'active')
+                      : plantings
+                  }
+                  heightClass="h-72"
+                />
               </Suspense>
             </div>
           )}
@@ -340,7 +385,9 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') loadWorkspaceData(userId, 0, searchQuery, conditionFilter);
+                    if (e.key === 'Enter') {
+                      loadWorkspaceData(userId, 0, searchQuery, conditionFilter, siteStatusFilter);
+                    }
                   }}
                   className="rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-sm"
                 />
@@ -360,9 +407,23 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                   <option value="young_tree">Young Tree</option>
                   <option value="mature_tree">Mature Tree</option>
                 </select>
+                <select
+                  aria-label="Filter by site status"
+                  value={siteStatusFilter}
+                  onChange={(e) => {
+                    setPage(0);
+                    setSiteStatusFilter(e.target.value);
+                  }}
+                  className="rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-2.5 py-1.5 text-sm"
+                >
+                  <option value="all">All site statuses</option>
+                  <option value="active">Active spots</option>
+                  <option value="lost_archived">Archived losses</option>
+                  <option value="replanted">Replanted</option>
+                </select>
                 <button
                   type="button"
-                  onClick={() => loadWorkspaceData(userId, 0, searchQuery, conditionFilter)}
+                  onClick={() => loadWorkspaceData(userId, 0, searchQuery, conditionFilter, siteStatusFilter)}
                   className="rounded-md border border-[var(--border-color)] px-3 py-1.5 text-xs font-semibold"
                 >
                   Apply
@@ -386,7 +447,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
-                      <th className="py-2 pr-4">Species</th>
+                      <th className="py-2 pr-4">Species &amp; guard</th>
                       <th className="py-2 pr-4">Trees</th>
                       <th className="py-2 pr-4">Stage</th>
                       <th className="py-2 pr-4">Site</th>
@@ -395,50 +456,92 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-color)]">
-                    {plantings.map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-3 pr-4 font-semibold">
-                          {r.species?.common_name ?? r.custom_species_name ?? 'Other'}
-                          {(r.planting_photos?.length || 0) > 0 && (
-                            <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
-                              ({r.planting_photos?.length} photo)
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 pr-4">{r.trees_count}</td>
-                        <td className="py-3 pr-4 capitalize">{r.condition.replace('_', ' ')}</td>
-                        <td className="py-3 pr-4 text-[var(--text-secondary)]">
-                          {r.location_name || `${r.latitude.toFixed(2)}, ${r.longitude.toFixed(2)}`}
-                        </td>
-                        <td className="py-3 pr-4 text-xs text-[var(--text-secondary)]">{r.planting_date}</td>
-                        <td className="py-3 text-right space-x-2 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => setCheckInRecord(r)}
-                            className="text-xs font-semibold text-[var(--accent-secondary)] hover:underline"
-                          >
-                            Growth check-ins
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRecord(r);
-                              setShowPlantForm(true);
-                            }}
-                            className="text-xs hover:underline"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSoftDelete(r.id)}
-                            className="text-xs text-red-600 dark:text-red-300 hover:underline"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {plantings.map((r) => {
+                      const guardKey = r.protection_type ?? 'none';
+                      const siteStatusKey = r.site_status ?? 'active';
+                      return (
+                        <tr key={r.id}>
+                          <td className="py-3 pr-4">
+                            <div className="font-semibold">
+                              {r.species?.common_name ?? r.custom_species_name ?? 'Other'}
+                              {(r.planting_photos?.length || 0) > 0 && (
+                                <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
+                                  ({r.planting_photos?.length} photo)
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                              {guardKey !== 'none' && (
+                                <span className="rounded bg-[#2E6F40]/15 px-1.5 py-0.5 font-medium text-[#2E6F40] dark:text-[#74C69D]">
+                                  {PROTECTION_LABELS[guardKey] || guardKey}
+                                </span>
+                              )}
+                              {r.replanted_from_id && (
+                                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-700 dark:text-sky-300">
+                                  Replanted spot
+                                </span>
+                              )}
+                              {siteStatusKey !== 'active' && (
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">
+                                  {SITE_STATUS_LABELS[siteStatusKey] || siteStatusKey}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4">{r.trees_count}</td>
+                          <td className="py-3 pr-4 capitalize">{r.condition.replace('_', ' ')}</td>
+                          <td className="py-3 pr-4 text-[var(--text-secondary)]">
+                            {r.location_name || `${r.latitude.toFixed(2)}, ${r.longitude.toFixed(2)}`}
+                          </td>
+                          <td className="py-3 pr-4 text-xs text-[var(--text-secondary)]">{r.planting_date}</td>
+                          <td className="py-3 text-right space-x-2 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setCheckInRecord(r)}
+                              className="text-xs font-semibold text-[var(--accent-secondary)] hover:underline"
+                            >
+                              Check-ins
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadTreeTag(r)}
+                              className="text-xs font-medium text-[var(--text-primary)] hover:underline"
+                            >
+                              QR tag
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRecord(null);
+                                setReplantSource(r);
+                                setShowPlantForm(true);
+                              }}
+                              className="text-xs font-medium text-[#2E6F40] dark:text-[#74C69D] hover:underline"
+                            >
+                              Replant
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplantSource(null);
+                                setEditingRecord(r);
+                                setShowPlantForm(true);
+                              }}
+                              className="text-xs hover:underline"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSoftDelete(r.id)}
+                              className="text-xs text-red-600 dark:text-red-300 hover:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -513,9 +616,14 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
           plan={plan}
           speciesList={speciesList}
           editingRecord={editingRecord}
-          onClose={() => setShowPlantForm(false)}
+          replantFromRecord={replantSource}
+          onClose={() => {
+            setShowPlantForm(false);
+            setReplantSource(null);
+          }}
           onSaved={async (msg) => {
             setShowPlantForm(false);
+            setReplantSource(null);
             setToast(msg);
             await loadWorkspaceData(userId);
           }}
@@ -527,6 +635,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
           userId={userId}
           plan={plan}
           record={checkInRecord}
+          onUpdated={() => loadWorkspaceData(userId)}
+          onReplantRequest={(source) => {
+            setCheckInRecord(null);
+            setEditingRecord(null);
+            setReplantSource(source);
+            setShowPlantForm(true);
+          }}
           onClose={() => {
             setCheckInRecord(null);
             loadWorkspaceData(userId);

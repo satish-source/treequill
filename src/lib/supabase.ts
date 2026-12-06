@@ -14,6 +14,26 @@ export type PlantUse =
   | 'estimated_carbon'
   | 'other';
 export type CheckInStatus = 'thriving' | 'healthy' | 'stressed' | 'damaged' | 'dead';
+export type ProtectionType =
+  | 'none'
+  | 'wire_cage'
+  | 'bamboo_guard'
+  | 'wooden_stake'
+  | 'tree_shelter'
+  | 'fenced_plot'
+  | 'thorny_brush'
+  | 'other';
+export type SiteStatus = 'active' | 'lost_archived' | 'replanted';
+export type LossCause =
+  | 'animal_grazing'
+  | 'mowed_cleared'
+  | 'vandalism'
+  | 'construction'
+  | 'drought_heat'
+  | 'flood_storm'
+  | 'pest_disease'
+  | 'uprooted_stolen'
+  | 'other';
 export type ReminderType = 'watering' | 'checkin' | 'pruning' | 'custom';
 export type ReminderStatus = 'pending' | 'processing' | 'sent' | 'failed' | 'canceled';
 export type OrgRole = 'owner' | 'admin' | 'member';
@@ -84,6 +104,9 @@ export interface PlantingRecordRow {
   location_name: string | null;
   notes: string | null;
   is_public: boolean;
+  protection_type?: ProtectionType;
+  site_status?: SiteStatus;
+  replanted_from_id?: string | null;
   client_mutation_id: string | null;
   deleted_at: string | null;
   created_at: string;
@@ -100,6 +123,7 @@ export interface GrowthCheckInRow {
   status: CheckInStatus;
   survived_count: number;
   height_cm: number | null;
+  loss_cause?: LossCause | null;
   notes: string | null;
   created_at: string;
 }

@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
+import { LOSS_CAUSE_LABELS, PROTECTION_LABELS } from '@/lib/validation/schemas';
 
 export interface UserAnalyticsData {
   totalTrees: number;
   totalRecords: number;
+  totalLostTrees?: number;
+  replantedSpots?: number;
   uniqueSpecies: number;
   estimatedAnnualCo2KgLow: number;
   estimatedAnnualCo2KgHigh: number;
@@ -11,6 +14,18 @@ export interface UserAnalyticsData {
   bySpecies: Array<{ name: string; trees: number }>;
   byPurpose: Array<{ name: string; trees: number }>;
   byCondition: Array<{ name: string; trees: number }>;
+  byProtection?: Array<{
+    protection: string;
+    trees: number;
+    checkedTrees: number;
+    survivedTrees: number;
+    survivalRate: number | null;
+  }>;
+  byLossCause?: Array<{
+    cause: string;
+    incidents: number;
+    treesAffected: number;
+  }>;
   monthlyTimeline: Array<{ month: string; trees: number }>;
 }
 
@@ -109,7 +124,7 @@ export function AnalyticsCharts({ data }: { data: UserAnalyticsData | null }) {
     };
   }, [data]);
 
-  if (!data || data.totalRecords === 0) {
+  if (!data || (data.totalRecords === 0 && (data.totalLostTrees ?? 0) === 0)) {
     return (
       <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-8 text-center">
         <p className="font-serif-display text-lg font-semibold">No analytics data yet</p>
@@ -161,6 +176,68 @@ export function AnalyticsCharts({ data }: { data: UserAnalyticsData | null }) {
           <canvas ref={timelineCanvasRef} aria-label="Line chart of monthly planting count" />
         </div>
       </div>
+
+      {(data.byProtection?.length || 0) > 0 && (
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-4">
+          <div>
+            <h3 className="font-serif-display text-lg font-bold">Protection guard survival insights</h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Compare how protected saplings (wire cages, bamboo guards, stakes) survive vs. exposed plantings.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {data.byProtection!.map((row) => (
+              <div
+                key={row.protection}
+                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-3.5 space-y-1.5 text-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {PROTECTION_LABELS[row.protection] || formatEnumLabel(row.protection)}
+                  </span>
+                  <span className="text-xs font-bold text-[#2E6F40] dark:text-[#74C69D]">
+                    {row.survivalRate !== null ? `${row.survivalRate}% survived` : `${row.trees} trees logged`}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                  <div
+                    className="h-full rounded-full bg-[#2E6F40]"
+                    style={{ width: `${Math.min(Math.max(row.survivalRate ?? 0, 0), 100)}%` }}
+                  />
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {row.checkedTrees > 0
+                    ? `${row.survivedTrees} of ${row.checkedTrees} checked trees survived (${row.trees} total planted)`
+                    : `${row.trees} planted — log a check-in to measure survival rate`}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(data.byLossCause?.length || 0) > 0 && (
+        <div className="rounded-xl border border-amber-500/30 bg-[var(--bg-surface)] p-5 space-y-3">
+          <div>
+            <h3 className="font-serif-display text-lg font-bold">Documented damage &amp; loss causes</h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Tracked causes help you choose stronger guards or safer sites before replanting.
+            </p>
+          </div>
+          <ul className="divide-y divide-[var(--border-color)] text-sm">
+            {data.byLossCause!.map((row) => (
+              <li key={row.cause} className="py-2 flex items-center justify-between gap-2">
+                <span className="font-medium">
+                  {LOSS_CAUSE_LABELS[row.cause] || formatEnumLabel(row.cause)}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  {row.incidents} incident(s) • {row.treesAffected} tree(s) affected
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <details className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 text-sm">
         <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">

@@ -5,7 +5,12 @@ import {
   type PlanTier,
   type SpeciesRow
 } from '@/lib/supabase';
-import { PLANT_CONDITIONS, PLANT_USES, plantingSchema } from '@/lib/validation/schemas';
+import {
+  PLANT_CONDITIONS,
+  PLANT_USES,
+  PROTECTION_TYPES,
+  plantingSchema
+} from '@/lib/validation/schemas';
 import { toSafeErrorMessage } from '@/lib/errors';
 import { sanitizeImageForUpload } from '@/lib/image-upload';
 import { enqueueOfflinePlanting } from '@/lib/offline-queue';
@@ -19,6 +24,7 @@ interface Props {
   plan: PlanTier;
   speciesList: SpeciesRow[];
   editingRecord: PlantingRecordRow | null;
+  replantFromRecord?: PlantingRecordRow | null;
   organizationId?: string | null;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -29,27 +35,43 @@ export function PlantingFormModal({
   plan,
   speciesList,
   editingRecord,
+  replantFromRecord = null,
   organizationId = null,
   onClose,
   onSaved
 }: Props) {
+  const sourceRecord = editingRecord ?? replantFromRecord;
+  const isReplant = Boolean(!editingRecord && replantFromRecord);
+  const defaultProtection: NonNullable<PlantingRecordRow['protection_type']> = isReplant
+    ? !replantFromRecord?.protection_type || replantFromRecord.protection_type === 'none'
+      ? 'wire_cage'
+      : replantFromRecord.protection_type
+    : editingRecord?.protection_type ?? 'none';
+
   const [speciesSearch, setSpeciesSearch] = useState('');
-  const [speciesId, setSpeciesId] = useState<string>(editingRecord?.species_id ?? '');
+  const [speciesId, setSpeciesId] = useState<string>(sourceRecord?.species_id ?? '');
   const [useCustomSpecies, setUseCustomSpecies] = useState(
-    Boolean(editingRecord && !editingRecord.species_id && editingRecord.custom_species_name)
+    Boolean(sourceRecord && !sourceRecord.species_id && sourceRecord.custom_species_name)
   );
-  const [customSpeciesName, setCustomSpeciesName] = useState(editingRecord?.custom_species_name ?? '');
+  const [customSpeciesName, setCustomSpeciesName] = useState(sourceRecord?.custom_species_name ?? '');
   const [condition, setCondition] = useState(editingRecord?.condition ?? 'sapling');
-  const [purpose, setPurpose] = useState(editingRecord?.purpose ?? 'shade_cooling');
-  const [treesCount, setTreesCount] = useState(String(editingRecord?.trees_count ?? 1));
+  const [purpose, setPurpose] = useState(sourceRecord?.purpose ?? 'shade_cooling');
+  const [protectionType, setProtectionType] =
+    useState<NonNullable<PlantingRecordRow['protection_type']>>(defaultProtection);
+  const [treesCount, setTreesCount] = useState(String(sourceRecord?.trees_count ?? 1));
   const [plantingDate, setPlantingDate] = useState(
     editingRecord?.planting_date ?? new Date().toISOString().slice(0, 10)
   );
-  const [latitude, setLatitude] = useState(editingRecord?.latitude ?? 12.9716);
-  const [longitude, setLongitude] = useState(editingRecord?.longitude ?? 77.5946);
-  const [locationName, setLocationName] = useState(editingRecord?.location_name ?? '');
-  const [notes, setNotes] = useState(editingRecord?.notes ?? '');
-  const [isPublic, setIsPublic] = useState(editingRecord?.is_public ?? false);
+  const [latitude, setLatitude] = useState(sourceRecord?.latitude ?? 12.9716);
+  const [longitude, setLongitude] = useState(sourceRecord?.longitude ?? 77.5946);
+  const [locationName, setLocationName] = useState(sourceRecord?.location_name ?? '');
+  const [notes, setNotes] = useState(
+    isReplant
+      ? `Replant at ${replantFromRecord?.location_name || 'previous site'}.`
+      : editingRecord?.notes ?? ''
+  );
+  const [archivePreviousSpot, setArchivePreviousSpot] = useState(true);
+  const [isPublic, setIsPublic] = useState(sourceRecord?.is_public ?? false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +110,7 @@ export function PlantingFormModal({
       customSpeciesName: useCustomSpecies ? customSpeciesName : null,
       condition,
       purpose,
+      protectionType,
       treesCount,
       plantingDate,
       latitude,
@@ -95,7 +118,8 @@ export function PlantingFormModal({
       locationName: locationName || null,
       notes: notes || null,
       isPublic,
-      organizationId: organizationId || null
+      organizationId: organizationId || replantFromRecord?.organization_id || null,
+      replantedFromId: isReplant ? replantFromRecord?.id ?? null : editingRecord?.replanted_from_id ?? null
     });
 
     if (!parsed.success) {
@@ -114,6 +138,7 @@ export function PlantingFormModal({
           customSpeciesName: parsed.data.customSpeciesName ?? null,
           condition: parsed.data.condition,
           purpose: parsed.data.purpose,
+          protectionType: parsed.data.protectionType,
           treesCount: parsed.data.treesCount,
           plantingDate: parsed.data.plantingDate,
           latitude: parsed.data.latitude,
@@ -122,6 +147,7 @@ export function PlantingFormModal({
           notes: parsed.data.notes ?? null,
           isPublic: parsed.data.isPublic,
           organizationId: parsed.data.organizationId ?? null,
+          replantedFromId: parsed.data.replantedFromId ?? null,
           queuedAt: new Date().toISOString()
         });
         onSaved('Saved offline. It will sync to Treequill when your connection returns.');
@@ -134,6 +160,7 @@ export function PlantingFormModal({
         custom_species_name: parsed.data.customSpeciesName ?? null,
         condition: parsed.data.condition,
         purpose: parsed.data.purpose,
+        protection_type: parsed.data.protectionType,
         trees_count: parsed.data.treesCount,
         planting_date: parsed.data.plantingDate,
         latitude: parsed.data.latitude,
@@ -150,6 +177,26 @@ export function PlantingFormModal({
           .update(payload)
           .eq('id', editingRecord.id);
         if (updErr) throw updErr;
+      } else if (isReplant && replantFromRecord) {
+        const { data: replantedId, error: repErr } = await supabase.rpc('replant_planting', {
+          p_previous_planting_id: replantFromRecord.id,
+          p_archive_previous: archivePreviousSpot,
+          p_species_id: parsed.data.speciesId ?? null,
+          p_custom_species_name: parsed.data.customSpeciesName ?? null,
+          p_condition: parsed.data.condition,
+          p_purpose: parsed.data.purpose,
+          p_protection_type: parsed.data.protectionType,
+          p_trees_count: parsed.data.treesCount,
+          p_planting_date: parsed.data.plantingDate,
+          p_latitude: parsed.data.latitude,
+          p_longitude: parsed.data.longitude,
+          p_location_name: parsed.data.locationName ?? null,
+          p_notes: parsed.data.notes ?? null,
+          p_is_public: parsed.data.isPublic,
+          p_client_mutation_id: crypto.randomUUID()
+        });
+        if (repErr) throw repErr;
+        savedId = String(replantedId);
       } else {
         const { data: inserted, error: insErr } = await supabase
           .from('plantings')
@@ -181,7 +228,13 @@ export function PlantingFormModal({
         if (photoMetaErr) throw photoMetaErr;
       }
 
-      onSaved(editingRecord ? 'Planting record updated.' : 'Planting record saved.');
+      onSaved(
+        editingRecord
+          ? 'Planting record updated.'
+          : isReplant
+            ? 'Replacement planting saved at the same spot.'
+            : 'Planting record saved.'
+      );
     } catch (err) {
       setError(toSafeErrorMessage(err));
     } finally {
@@ -199,7 +252,11 @@ export function PlantingFormModal({
       <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 shadow-xl my-8 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3 mb-5">
           <h2 id="planting-modal-title" className="font-serif-display text-xl font-bold">
-            {editingRecord ? 'Edit planting record' : 'Record a planting'}
+            {editingRecord
+              ? 'Edit planting record'
+              : isReplant
+                ? 'Replant at this exact spot'
+                : 'Record a planting'}
           </h2>
           <button
             type="button"
@@ -209,6 +266,29 @@ export function PlantingFormModal({
             Close
           </button>
         </div>
+
+        {isReplant && replantFromRecord && (
+          <div className="mb-4 rounded-lg border border-[#2E6F40]/40 bg-[#2E6F40]/10 p-3 text-xs space-y-2">
+            <p className="font-semibold text-[var(--text-primary)]">
+              Replanting at saved coordinates ({replantFromRecord.latitude.toFixed(4)},{' '}
+              {replantFromRecord.longitude.toFixed(4)}).
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              {replantFromRecord.protection_type === 'none' || !replantFromRecord.protection_type
+                ? 'The previous sapling had no tree guard, so we pre-selected a Wire Mesh Cage to protect this replacement.'
+                : 'Your saved pit coordinates and site details are pre-filled below.'}
+            </p>
+            <label className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={archivePreviousSpot}
+                onChange={(e) => setArchivePreviousSpot(e.target.checked)}
+                className="rounded border-[var(--border-color)]"
+              />
+              <span>Mark previous lost/damaged record as Replanted (frees active tree count &amp; preserves history)</span>
+            </label>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -340,6 +420,29 @@ export function PlantingFormModal({
                 className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="p-protection" className="block text-sm font-medium mb-1">
+              Physical protection / tree guard
+            </label>
+            <select
+              id="p-protection"
+              value={protectionType}
+              onChange={(e) =>
+                setProtectionType(e.target.value as NonNullable<PlantingRecordRow['protection_type']>)
+              }
+              className="w-full rounded-md border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-sm"
+            >
+              {PROTECTION_TYPES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Tip: Recording your tree guard lets Treequill compare survival rates across guarded vs. exposed saplings.
+            </p>
           </div>
 
           <div className="space-y-2">

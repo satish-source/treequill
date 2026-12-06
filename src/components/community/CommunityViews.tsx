@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { PROTECTION_LABELS, SITE_STATUS_LABELS } from '@/lib/validation/schemas';
 import { siteConfig } from '@/config/site';
 
 interface PublicProfileData {
@@ -101,20 +102,62 @@ interface VerifiedCertData {
   organizationName: string | null;
 }
 
+interface VerifiedTreeData {
+  id: string;
+  speciesName: string;
+  scientificName: string | null;
+  treesCount: number;
+  condition: string;
+  protectionType: string;
+  siteStatus: string;
+  plantingDate: string;
+  replantedFromId: string | null;
+  isPublic: boolean;
+  latestStatus: string | null;
+  latestCheckedAt: string | null;
+  locationName: string | null;
+  planterName: string | null;
+  planterHandle: string | null;
+}
+
 export function CertificateVerifier() {
   const [codeInput, setCodeInput] = useState('');
   const [cert, setCert] = useState<VerifiedCertData | null>(null);
+  const [treeData, setTreeData] = useState<VerifiedTreeData | null>(null);
   const [checked, setChecked] = useState(false);
+  const [treeChecked, setTreeChecked] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function lookup(code: string) {
-    if (!code.trim() || !isSupabaseConfigured()) {
+  async function lookupTree(treeId: string) {
+    if (!treeId.trim() || !isSupabaseConfigured()) {
+      setTreeChecked(true);
+      setTreeData(null);
+      return;
+    }
+    setLoading(true);
+    setCert(null);
+    setChecked(false);
+    const { data, error } = await getSupabaseClient().rpc('get_public_planting', { p_id: treeId.trim() });
+    setTreeData(error ? null : ((data as VerifiedTreeData) || null));
+    setTreeChecked(true);
+    setLoading(false);
+  }
+
+  async function lookup(rawInput: string) {
+    const trimmed = rawInput.trim();
+    if (!trimmed || !isSupabaseConfigured()) {
       setChecked(true);
       setCert(null);
       return;
     }
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
+      await lookupTree(trimmed);
+      return;
+    }
+    setTreeChecked(false);
+    setTreeData(null);
     setLoading(true);
-    const { data } = await getSupabaseClient().rpc('verify_certificate', { p_code: code.trim() });
+    const { data } = await getSupabaseClient().rpc('verify_certificate', { p_code: trimmed });
     setCert((data as VerifiedCertData) || null);
     setChecked(true);
     setLoading(false);
@@ -122,6 +165,12 @@ export function CertificateVerifier() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const treeId = params.get('tree');
+    if (treeId) {
+      setCodeInput(treeId);
+      lookupTree(treeId);
+      return;
+    }
     const segments = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/');
     const initialCode = params.get('code') || (segments[0] === 'verify' && segments[1] ? segments[1] : '');
     if (initialCode) {
@@ -141,8 +190,8 @@ export function CertificateVerifier() {
       >
         <input
           type="text"
-          aria-label="Certificate verification code"
-          placeholder="TQ-2026-XXXXXX"
+          aria-label="Certificate code or tree site ID"
+          placeholder="TQ-2026-XXXXXX or Tree Site UUID"
           value={codeInput}
           onChange={(e) => setCodeInput(e.target.value)}
           className="flex-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm font-mono"
@@ -152,7 +201,7 @@ export function CertificateVerifier() {
           disabled={loading}
           className="rounded-md bg-[#163020] dark:bg-[#52b788] px-5 py-2 text-sm font-semibold text-white dark:text-[#0f1a13]"
         >
-          {loading ? 'Checking...' : 'Verify certificate'}
+          {loading ? 'Checking...' : 'Verify record'}
         </button>
       </form>
 
@@ -162,10 +211,16 @@ export function CertificateVerifier() {
         </div>
       )}
 
+      {treeChecked && !treeData && (
+        <div role="status" className="rounded-xl border border-red-500/40 bg-red-500/10 p-5 text-sm">
+          No active tree stake record was found for that QR tag.
+        </div>
+      )}
+
       {cert && (
         <div className="rounded-xl border border-[#2E6F40] bg-[var(--bg-surface)] p-6 space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6F40] dark:text-[#74C69D]">
-            Verified Treequill Record
+            Verified Treequill Certificate
           </p>
           <h2 className="font-serif-display text-2xl font-bold">{cert.recipientName}</h2>
           {cert.organizationName && (
@@ -179,6 +234,86 @@ export function CertificateVerifier() {
             Code: <span className="font-mono">{cert.code}</span> • Issued{' '}
             {new Date(cert.issuedAt).toLocaleDateString()}
           </p>
+        </div>
+      )}
+
+      {treeData && (
+        <div className="rounded-xl border-2 border-[#2E6F40] bg-[var(--bg-surface)] p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6F40] dark:text-[#74C69D]">
+              Protected Treequill Planting Site
+            </p>
+            <span className="rounded bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-semibold capitalize">
+              {SITE_STATUS_LABELS[treeData.siteStatus] || treeData.siteStatus}
+            </span>
+          </div>
+
+          <div>
+            <h2 className="font-serif-display text-2xl font-bold">{treeData.speciesName}</h2>
+            {treeData.scientificName && (
+              <p className="text-sm italic text-[var(--text-secondary)]">{treeData.scientificName}</p>
+            )}
+          </div>
+
+          <dl className="grid grid-cols-2 gap-3 border-y border-[var(--border-color)] py-3 text-sm">
+            <div>
+              <dt className="text-xs text-[var(--text-secondary)]">Planted date</dt>
+              <dd className="font-semibold">{treeData.plantingDate}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-secondary)]">Trees at spot</dt>
+              <dd className="font-semibold">{treeData.treesCount}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-secondary)]">Protection guard</dt>
+              <dd className="font-semibold">
+                {PROTECTION_LABELS[treeData.protectionType] || treeData.protectionType}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--text-secondary)]">Latest check-in</dt>
+              <dd className="font-semibold capitalize">
+                {treeData.latestStatus
+                  ? `${treeData.latestStatus} (${treeData.latestCheckedAt})`
+                  : 'Initial planting logged'}
+              </dd>
+            </div>
+          </dl>
+
+          {treeData.replantedFromId && (
+            <p className="rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+              This is a documented replant replacing an earlier lost sapling at this site.
+            </p>
+          )}
+
+          {treeData.isPublic ? (
+            <div className="text-xs text-[var(--text-secondary)] space-y-1">
+              {treeData.locationName && (
+                <p>
+                  Site: <strong className="text-[var(--text-primary)]">{treeData.locationName}</strong>
+                </p>
+              )}
+              {treeData.planterName && (
+                <p>
+                  Caretaker:{' '}
+                  {treeData.planterHandle ? (
+                    <a
+                      href={`/u?handle=${encodeURIComponent(treeData.planterHandle)}`}
+                      className="font-semibold text-[var(--accent-secondary)] underline"
+                    >
+                      {treeData.planterName}
+                    </a>
+                  ) : (
+                    <strong>{treeData.planterName}</strong>
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-secondary)]">
+              Personal details and exact coordinates are kept private by the grower. Please do not cut or disturb this sapling.
+            </p>
+          )}
         </div>
       )}
     </div>

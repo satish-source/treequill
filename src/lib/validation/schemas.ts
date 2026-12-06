@@ -45,8 +45,45 @@ export const CHECKIN_STATUSES = [
   { value: 'healthy', label: 'Healthy' },
   { value: 'stressed', label: 'Stressed' },
   { value: 'damaged', label: 'Damaged' },
-  { value: 'dead', label: 'Did not survive' }
+  { value: 'dead', label: 'Did not survive / Destroyed' }
 ] as const;
+
+export const PROTECTION_TYPES = [
+  { value: 'none', label: 'None (Exposed)' },
+  { value: 'wire_cage', label: 'Wire Mesh Cage' },
+  { value: 'bamboo_guard', label: 'Bamboo Guard' },
+  { value: 'wooden_stake', label: 'Marker Stake' },
+  { value: 'tree_shelter', label: 'Tree Shelter Tube' },
+  { value: 'fenced_plot', label: 'Fenced Plot / Compound' },
+  { value: 'thorny_brush', label: 'Thorny Brush Barrier' },
+  { value: 'other', label: 'Other Guard' }
+] as const;
+
+export const LOSS_CAUSES = [
+  { value: 'animal_grazing', label: 'Animal grazing / wildlife' },
+  { value: 'mowed_cleared', label: 'Accidentally mowed / cleared' },
+  { value: 'vandalism', label: 'Vandalism / intentional damage' },
+  { value: 'construction', label: 'Construction / digging' },
+  { value: 'uprooted_stolen', label: 'Uprooted or stolen' },
+  { value: 'drought_heat', label: 'Drought / heat stress' },
+  { value: 'flood_storm', label: 'Flood / storm' },
+  { value: 'pest_disease', label: 'Pests or disease' },
+  { value: 'other', label: 'Other / unknown' }
+] as const;
+
+export const SITE_STATUSES = [
+  { value: 'active', label: 'Active' },
+  { value: 'lost_archived', label: 'Archived loss' },
+  { value: 'replanted', label: 'Replanted' }
+] as const;
+
+function buildLabelMap(items: ReadonlyArray<{ value: string; label: string }>): Record<string, string> {
+  return Object.fromEntries(items.map((item) => [item.value, item.label]));
+}
+
+export const PROTECTION_LABELS = buildLabelMap(PROTECTION_TYPES);
+export const LOSS_CAUSE_LABELS = buildLabelMap(LOSS_CAUSES);
+export const SITE_STATUS_LABELS = buildLabelMap(SITE_STATUSES);
 
 export const plantingSchema = z
   .object({
@@ -64,6 +101,18 @@ export const plantingSchema = z
       'estimated_carbon',
       'other'
     ]),
+    protectionType: z
+      .enum([
+        'none',
+        'wire_cage',
+        'bamboo_guard',
+        'wooden_stake',
+        'tree_shelter',
+        'fenced_plot',
+        'thorny_brush',
+        'other'
+      ])
+      .default('none'),
     treesCount: z.coerce.number().int().min(1, 'Plant at least 1 tree.').max(100000),
     plantingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format.'),
     latitude: z.coerce.number().min(-90, 'Latitude must be between -90 and 90.').max(90),
@@ -71,7 +120,8 @@ export const plantingSchema = z
     locationName: z.string().trim().max(160).optional().nullable(),
     notes: z.string().trim().max(1500).optional().nullable(),
     isPublic: z.boolean().default(false),
-    organizationId: z.string().uuid().nullable().optional()
+    organizationId: z.string().uuid().nullable().optional(),
+    replantedFromId: z.string().uuid().nullable().optional()
   })
   .refine(
     (data) => Boolean(data.speciesId) || Boolean(data.customSpeciesName && data.customSpeciesName.length >= 2),
@@ -86,6 +136,20 @@ export const checkInSchema = z.object({
   status: z.enum(['thriving', 'healthy', 'stressed', 'damaged', 'dead']),
   survivedCount: z.coerce.number().int().min(0, 'Survived count cannot be negative.'),
   heightCm: z.union([z.coerce.number().min(0).max(15000), z.literal(''), z.null()]).optional(),
+  lossCause: z
+    .enum([
+      'animal_grazing',
+      'mowed_cleared',
+      'vandalism',
+      'construction',
+      'drought_heat',
+      'flood_storm',
+      'pest_disease',
+      'uprooted_stolen',
+      'other'
+    ])
+    .nullable()
+    .optional(),
   notes: z.string().trim().max(1000).optional().nullable()
 });
 

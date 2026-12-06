@@ -36,6 +36,7 @@ export function OfflineSyncBar({ onSynced }: { onSynced: () => void }) {
             custom_species_name: item.customSpeciesName,
             condition: item.condition,
             purpose: item.purpose,
+            protection_type: item.protectionType ?? 'none',
             trees_count: item.treesCount,
             planting_date: item.plantingDate,
             latitude: item.latitude,
@@ -44,6 +45,7 @@ export function OfflineSyncBar({ onSynced }: { onSynced: () => void }) {
             notes: item.notes,
             is_public: item.isPublic,
             organization_id: item.organizationId,
+            replanted_from_id: item.replantedFromId ?? null,
             client_mutation_id: item.clientMutationId
           },
           { onConflict: 'client_mutation_id', ignoreDuplicates: true }
