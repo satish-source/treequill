@@ -11,4 +11,4 @@ Disallow: /u/
 Disallow: /verify/
 Disallow: /leaderboard
 
-Sitemap: https://treequill.com/sitemap-index.xml
+Sitemap: https://treequill.pages.dev/sitemap-index.xml

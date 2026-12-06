@@ -1,7 +1,7 @@
 const rawSiteUrl =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_SITE_URL) ||
   (typeof process !== 'undefined' && process.env?.PUBLIC_SITE_URL) ||
-  'https://treequill.com';
+  'https://treequill.pages.dev';
 
 export const siteConfig = {
   brandName: 'Treequill',
