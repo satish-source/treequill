@@ -1,6 +1,7 @@
-import { Suspense, lazy, useMemo, useState, type SyntheticEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import {
   getSupabaseClient,
+  type PlantingPhotoRow,
   type PlantingRecordRow,
   type PlanTier,
   type SpeciesRow
@@ -12,8 +13,13 @@ import {
   plantingSchema
 } from '@/lib/validation/schemas';
 import { toSafeErrorMessage } from '@/lib/errors';
-import { sanitizeImageForUpload } from '@/lib/image-upload';
+import {
+  deletePlantingPhoto,
+  sanitizeImageForUpload,
+  signPlantingPhotoUrls
+} from '@/lib/image-upload';
 import { enqueueOfflinePlanting } from '@/lib/offline-queue';
+import { PhotoThumbnails } from './PhotoThumbnails';
 
 const LeafletMap = lazy(() =>
   import('@/components/map/LeafletMap').then((m) => ({ default: m.LeafletMap }))
@@ -75,8 +81,41 @@ export function PlantingFormModal({
   const [scheduleReminder, setScheduleReminder] = useState(!editingRecord);
   const [reminderDays, setReminderDays] = useState(30);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [existingPhotos, setExistingPhotos] = useState<PlantingPhotoRow[]>(
+    editingRecord?.planting_photos ?? []
+  );
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editingRecord?.id) return;
+    getSupabaseClient()
+      .from('planting_photos')
+      .select('*')
+      .eq('planting_id', editingRecord.id)
+      .order('created_at', { ascending: false })
+      .then(async ({ data }) => {
+        const rows = (data || []) as PlantingPhotoRow[];
+        setExistingPhotos(rows);
+        setPhotoUrls(await signPlantingPhotoUrls(rows));
+      });
+  }, [editingRecord?.id]);
+
+  async function handleDeleteExistingPhoto(target: PlantingPhotoRow) {
+    if (!confirm('Remove this photo from the planting record?')) return;
+    setDeletingPhotoId(target.id);
+    setError(null);
+    try {
+      await deletePlantingPhoto(target);
+      setExistingPhotos((prev) => prev.filter((p) => p.id !== target.id));
+    } catch (err) {
+      setError(toSafeErrorMessage(err));
+    } finally {
+      setDeletingPhotoId(null);
+    }
+  }
 
   const filteredSpecies = useMemo(() => {
     const q = speciesSearch.trim().toLowerCase();
@@ -525,9 +564,20 @@ export function PlantingFormModal({
             />
           </div>
 
-          <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3">
+          <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3 space-y-2.5">
+            {existingPhotos.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold">Saved photos ({existingPhotos.length})</p>
+                <PhotoThumbnails
+                  photos={existingPhotos}
+                  urlsByPath={photoUrls}
+                  onDelete={handleDeleteExistingPhoto}
+                  deletingId={deletingPhotoId}
+                />
+              </div>
+            )}
             <label htmlFor="p-photo" className="block text-sm font-medium mb-1">
-              Planting photo {plan === 'free' ? '(Pro or Team plan)' : '(JPEG/PNG/WebP, max 5 MB)'}
+              Add planting photo {plan === 'free' ? '(Pro or Team plan)' : '(JPEG/PNG/WebP, max 5 MB)'}
             </label>
             <input
               id="p-photo"

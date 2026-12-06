@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { siteConfig } from '@/config/site';
-import type { SubscriptionRow } from '@/lib/supabase';
+import { getEffectivePlan, type SubscriptionRow } from '@/lib/supabase';
 
 function appendCheckoutParams(baseUrl: string | undefined, userId: string, email: string): string | null {
   if (!baseUrl) return null;
@@ -36,7 +36,11 @@ export function BillingPanel({
 
   const proLink = appendCheckoutParams(yearly ? proYearly : proMonthly, userId, userEmail);
   const teamLink = appendCheckoutParams(yearly ? teamYearly : teamMonthly, userId, userEmail);
-  const activePlan = subscription?.plan ?? 'free';
+  const activePlan = getEffectivePlan(subscription);
+  const isLaunchPass =
+    activePlan === 'pro' &&
+    subscription?.status === 'trialing' &&
+    Boolean(subscription?.current_period_end);
 
   return (
     <div className="space-y-6">
@@ -47,9 +51,18 @@ export function BillingPanel({
               Current Plan
             </p>
             <h2 className="font-serif-display text-2xl font-bold capitalize mt-1">
-              {activePlan} ({subscription?.status ?? 'active'})
+              {activePlan}{' '}
+              {isLaunchPass
+                ? '(1-Year Free Launch Pass)'
+                : `(${subscription?.status ?? 'active'})`}
             </h2>
-            {subscription?.current_period_end && (
+            {isLaunchPass && (
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                Includes unlimited trees, field photo uploads, custom species, email reminders, CSV exports, and PDF certificates free until{' '}
+                <strong>{new Date(subscription!.current_period_end!).toLocaleDateString()}</strong>. No card required — automatically returns to Free afterward unless you upgrade.
+              </p>
+            )}
+            {!isLaunchPass && subscription?.current_period_end && (
               <p className="text-xs text-[var(--text-secondary)] mt-1">
                 {subscription.cancel_at_period_end ? 'Ends on ' : 'Renews on '}
                 {new Date(subscription.current_period_end).toLocaleDateString()}

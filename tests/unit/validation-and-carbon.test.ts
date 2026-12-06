@@ -10,6 +10,7 @@ import { estimateAnnualCo2Range } from '@/lib/carbon';
 import { buildPlantingsCsv } from '@/lib/csv';
 import { toSafeErrorMessage } from '@/lib/errors';
 import { generateTreeTagPdfBytes } from '@/lib/pdf';
+import { getEffectivePlan } from '@/lib/supabase';
 import { SPECIES_GUIDES } from '@/data/species-guides';
 
 describe('Validation, carbon math, CSV, and species catalog', () => {
@@ -210,5 +211,60 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
     expect(pdfBytes.byteLength).toBeGreaterThan(1000);
     const header = new TextDecoder().decode(pdfBytes.slice(0, 5));
     expect(header).toBe('%PDF-');
+  });
+
+  it('resolves effective subscription plan including 1-year trialing launch pass and expiry fallback', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    expect(getEffectivePlan(null, now)).toBe('free');
+    expect(
+      getEffectivePlan(
+        {
+          id: 's1',
+          user_id: 'u1',
+          organization_id: null,
+          provider: 'stripe',
+          plan: 'pro',
+          status: 'trialing',
+          trial_ends_at: '2027-12-06T12:00:00Z',
+          current_period_end: '2027-12-06T12:00:00Z',
+          cancel_at_period_end: true
+        },
+        now
+      )
+    ).toBe('pro');
+
+    expect(
+      getEffectivePlan(
+        {
+          id: 's1',
+          user_id: 'u1',
+          organization_id: null,
+          provider: 'stripe',
+          plan: 'pro',
+          status: 'trialing',
+          trial_ends_at: '2026-12-05T12:00:00Z',
+          current_period_end: '2026-12-05T12:00:00Z',
+          cancel_at_period_end: true
+        },
+        now
+      )
+    ).toBe('free');
+
+    expect(
+      getEffectivePlan(
+        {
+          id: 's1',
+          user_id: 'u1',
+          organization_id: null,
+          provider: 'stripe',
+          plan: 'pro',
+          status: 'canceled',
+          trial_ends_at: null,
+          current_period_end: null,
+          cancel_at_period_end: true
+        },
+        now
+      )
+    ).toBe('free');
   });
 });

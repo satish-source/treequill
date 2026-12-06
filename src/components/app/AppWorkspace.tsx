@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
+  getEffectivePlan,
   getSupabaseClient,
   isSupabaseConfigured,
   type PlantingRecordRow,
@@ -225,7 +226,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
     return <p className="text-sm text-[var(--text-secondary)] py-12">Loading your Treequill workspace...</p>;
   }
 
-  const plan = subscription?.plan ?? 'free';
+  const plan = getEffectivePlan(subscription);
+  const launchPassEnds =
+    plan !== 'free' &&
+    subscription?.status === 'trialing' &&
+    subscription.current_period_end
+      ? new Date(subscription.current_period_end).toLocaleDateString()
+      : null;
   const navTabs: Array<{ id: WorkspaceTab; label: string }> = [
     { id: 'dashboard', label: 'Overview' },
     { id: 'plantings', label: 'Plantings' },
@@ -250,6 +257,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
             Plan: <span className="uppercase font-semibold">{plan}</span>
+            {launchPassEnds && ` (Free Launch Pass ends ${launchPassEnds})`}
             {plan === 'free' && ` (${analytics?.totalTrees ?? 0} / 25 trees used)`} • Streak: {profile.streak_weeks} week(s)
           </p>
         </div>
@@ -465,9 +473,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                             <div className="font-semibold">
                               {r.species?.common_name ?? r.custom_species_name ?? 'Other'}
                               {(r.planting_photos?.length || 0) > 0 && (
-                                <span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">
-                                  ({r.planting_photos?.length} photo)
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setCheckInRecord(r)}
+                                  className="ml-2 text-xs font-normal text-[var(--accent-secondary)] underline"
+                                >
+                                  ({r.planting_photos?.length} photo{r.planting_photos?.length === 1 ? '' : 's'})
+                                </button>
                               )}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">

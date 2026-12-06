@@ -3,6 +3,7 @@ import {
   getSupabaseClient,
   type GrowthCheckInRow,
   type PlantCondition,
+  type PlantingPhotoRow,
   type PlantingRecordRow,
   type PlanTier
 } from '@/lib/supabase';
@@ -15,7 +16,12 @@ import {
   checkInSchema
 } from '@/lib/validation/schemas';
 import { toSafeErrorMessage } from '@/lib/errors';
-import { sanitizeImageForUpload } from '@/lib/image-upload';
+import {
+  deletePlantingPhoto,
+  sanitizeImageForUpload,
+  signPlantingPhotoUrls
+} from '@/lib/image-upload';
+import { PhotoThumbnails } from './PhotoThumbnails';
 
 interface Props {
   userId: string;
@@ -47,6 +53,9 @@ export function GrowthCheckInsModal({
   const [togglingPublic, setTogglingPublic] = useState(false);
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<PlantingPhotoRow[]>(record.planting_photos ?? []);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,15 +81,44 @@ export function GrowthCheckInsModal({
 
   async function loadTimeline() {
     setLoading(true);
-    const { data, error: loadErr } = await getSupabaseClient()
-      .from('growth_checkins')
-      .select('*')
-      .eq('planting_id', record.id)
-      .order('checked_at', { ascending: false });
+    const supabase = getSupabaseClient();
+    const [checkRes, photoRes] = await Promise.all([
+      supabase
+        .from('growth_checkins')
+        .select('*')
+        .eq('planting_id', record.id)
+        .order('checked_at', { ascending: false }),
+      supabase
+        .from('planting_photos')
+        .select('*')
+        .eq('planting_id', record.id)
+        .order('created_at', { ascending: false })
+    ]);
 
-    if (loadErr) setError(toSafeErrorMessage(loadErr));
-    else setCheckIns((data || []) as GrowthCheckInRow[]);
+    if (checkRes.error) setError(toSafeErrorMessage(checkRes.error));
+    else setCheckIns((checkRes.data || []) as GrowthCheckInRow[]);
+
+    if (!photoRes.error) {
+      const rows = (photoRes.data || []) as PlantingPhotoRow[];
+      setPhotos(rows);
+      setPhotoUrls(await signPlantingPhotoUrls(rows));
+    }
     setLoading(false);
+  }
+
+  async function handleRemovePhoto(targetPhoto: PlantingPhotoRow) {
+    if (!confirm('Delete this photo from the planting record?')) return;
+    setDeletingPhotoId(targetPhoto.id);
+    setError(null);
+    try {
+      await deletePlantingPhoto(targetPhoto);
+      onUpdated?.();
+      await loadTimeline();
+    } catch (err) {
+      setError(toSafeErrorMessage(err));
+    } finally {
+      setDeletingPhotoId(null);
+    }
   }
 
   useEffect(() => {
@@ -405,7 +443,19 @@ export function GrowthCheckInsModal({
           </div>
         </form>
 
-        <div className="space-y-3">
+          <div className="space-y-3">
+          {photos.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">Uploaded field photos ({photos.length})</h3>
+              <PhotoThumbnails
+                photos={photos}
+                urlsByPath={photoUrls}
+                onDelete={handleRemovePhoto}
+                deletingId={deletingPhotoId}
+              />
+            </div>
+          )}
+
           <h3 className="text-sm font-semibold">Check-in history</h3>
           {loading ? (
             <p className="text-sm text-[var(--text-secondary)]">Loading timeline...</p>
@@ -413,31 +463,37 @@ export function GrowthCheckInsModal({
             <p className="text-sm text-[var(--text-secondary)]">No follow-up check-ins recorded yet.</p>
           ) : (
             <ol className="space-y-3 border-l-2 border-[var(--border-color)] pl-4">
-              {checkIns.map((ci) => (
-                <li key={ci.id} className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold capitalize">{ci.status}</span>
-                      {ci.growth_stage && (
-                        <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 text-[11px] font-medium text-[#2E6F40] dark:text-[#74C69D]">
-                          Stage: {PLANT_CONDITION_LABELS[ci.growth_stage] || ci.growth_stage}
-                        </span>
-                      )}
-                      {ci.loss_cause && (
-                        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                          {LOSS_CAUSE_LABELS[ci.loss_cause] || ci.loss_cause}
-                        </span>
-                      )}
+              {checkIns.map((ci) => {
+                const ciPhotos = photos.filter((p) => p.checkin_id === ci.id);
+                return (
+                  <li key={ci.id} className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-3 text-sm space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold capitalize">{ci.status}</span>
+                        {ci.growth_stage && (
+                          <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 text-[11px] font-medium text-[#2E6F40] dark:text-[#74C69D]">
+                            Stage: {PLANT_CONDITION_LABELS[ci.growth_stage] || ci.growth_stage}
+                          </span>
+                        )}
+                        {ci.loss_cause && (
+                          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                            {LOSS_CAUSE_LABELS[ci.loss_cause] || ci.loss_cause}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-[var(--text-secondary)]">{ci.checked_at}</span>
                     </div>
-                    <span className="text-xs text-[var(--text-secondary)]">{ci.checked_at}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Survived: {ci.survived_count}/{record.trees_count}
-                    {ci.height_cm !== null ? ` • Height: ${ci.height_cm} cm` : ''}
-                  </p>
-                  {ci.notes && <p className="mt-1.5 text-sm">{ci.notes}</p>}
-                </li>
-              ))}
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Survived: {ci.survived_count}/{record.trees_count}
+                      {ci.height_cm !== null ? ` • Height: ${ci.height_cm} cm` : ''}
+                    </p>
+                    {ci.notes && <p className="text-sm">{ci.notes}</p>}
+                    {ciPhotos.length > 0 && (
+                      <PhotoThumbnails photos={ciPhotos} urlsByPath={photoUrls} />
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>

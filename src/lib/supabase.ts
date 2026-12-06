@@ -143,6 +143,19 @@ export interface ReminderRow {
   created_at: string;
 }
 
+export function getEffectivePlan(
+  subscription: SubscriptionRow | null | undefined,
+  nowMs = Date.now()
+): PlanTier {
+  if (!subscription) return 'free';
+  if (subscription.status !== 'active' && subscription.status !== 'trialing') return 'free';
+  if (subscription.current_period_end) {
+    const endMs = new Date(subscription.current_period_end).getTime();
+    if (!Number.isFinite(endMs) || endMs <= nowMs) return 'free';
+  }
+  return subscription.plan;
+}
+
 const supabaseUrl =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_SUPABASE_URL) || '';
 const supabaseAnonKey =

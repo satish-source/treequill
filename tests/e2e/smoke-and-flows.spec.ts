@@ -75,6 +75,13 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
       await page.waitForURL('**/app');
       await expect(page.locator('h1')).toBeVisible();
 
+      // Downgrade test user from launch pass to Free to verify PostgreSQL 25-tree cap
+      await admin
+        .from('subscriptions')
+        .update({ plan: 'free', status: 'active', trial_ends_at: null, current_period_end: null })
+        .eq('user_id', created.user!.id);
+      await page.reload();
+
       // Attempt 26 trees on Free plan -> blocked by PostgreSQL trigger
       await page.click('text=+ Record planting');
       await page.click('text=Enter custom species');

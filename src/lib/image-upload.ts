@@ -1,3 +1,5 @@
+import { getSupabaseClient, type PlantingPhotoRow } from './supabase';
+
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_DIMENSION = 1600;
@@ -55,4 +57,39 @@ export async function sanitizeImageForUpload(file: File): Promise<{ blob: Blob; 
   }
 
   return { blob, mimeType: targetMime, ext };
+}
+
+/**
+ * Generates short-lived signed URLs for private `planting-photos` thumbnails.
+ */
+export async function signPlantingPhotoUrls(
+  photos: PlantingPhotoRow[]
+): Promise<Record<string, string>> {
+  if (photos.length === 0) return {};
+  const paths = photos.map((p) => p.storage_path);
+  const { data, error } = await getSupabaseClient()
+    .storage.from('planting-photos')
+    .createSignedUrls(paths, 3600);
+
+  if (error || !data) return {};
+
+  const urlsByPath: Record<string, string> = {};
+  for (let i = 0; i < data.length; i++) {
+    const entry = data[i];
+    const orig = photos[i];
+    if (entry?.signedUrl && orig) {
+      urlsByPath[orig.storage_path] = entry.signedUrl;
+    }
+  }
+  return urlsByPath;
+}
+
+/**
+ * Removes both the storage object and DB metadata row for a planting photo.
+ */
+export async function deletePlantingPhoto(photo: PlantingPhotoRow): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error: dbErr } = await supabase.from('planting_photos').delete().eq('id', photo.id);
+  if (dbErr) throw dbErr;
+  await supabase.storage.from('planting-photos').remove([photo.storage_path]);
 }

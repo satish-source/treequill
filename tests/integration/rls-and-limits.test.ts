@@ -71,6 +71,10 @@ describe.skipIf(!hasLiveTestSupabase)('Supabase RLS & Database-Enforced Plan Lim
   });
 
   it('enforces the 25-tree Free plan limit inside PostgreSQL', async () => {
+    await admin!.from('subscriptions')
+      .update({ plan: 'free', status: 'active', trial_ends_at: null, current_period_end: null })
+      .eq('user_id', userAId);
+
     // User A already has 10 trees; inserting 16 more (total 26) must fail in DB
     const { error: limitErr } = await clientA.from('plantings').insert({
       custom_species_name: 'Oak Limit Test',
