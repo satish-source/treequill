@@ -119,6 +119,12 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
     }
 
     const supabase = getSupabaseClient();
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        window.location.replace('/login');
+      }
+    });
+
     supabase.auth.getSession().then(async ({ data }) => {
       if (!data.session) {
         window.location.replace('/login');
@@ -135,6 +141,10 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
         setLoading(false);
       }
     });
+
+    return () => {
+      authSub.subscription.unsubscribe();
+    };
   }, [configured]);
 
   useEffect(() => {

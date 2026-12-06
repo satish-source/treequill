@@ -103,6 +103,17 @@ function OAuthButtons({
   );
 }
 
+function useRedirectAuthenticatedToApp(configured: boolean) {
+  useEffect(() => {
+    if (!configured) return;
+    getSupabaseClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (data.session) window.location.replace('/app');
+      });
+  }, [configured]);
+}
+
 export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -112,14 +123,7 @@ export function LoginForm() {
   const [needsVerify, setNeedsVerify] = useState(false);
   const configured = isSupabaseConfigured();
 
-  useEffect(() => {
-    if (!configured) return;
-    getSupabaseClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (data.session) window.location.replace('/app');
-      });
-  }, [configured]);
+  useRedirectAuthenticatedToApp(configured);
 
   async function handleLogin(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -270,6 +274,8 @@ export function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const configured = isSupabaseConfigured();
+
+  useRedirectAuthenticatedToApp(configured);
 
   async function handleSignup(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();

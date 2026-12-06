@@ -13,6 +13,8 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
     await expect(page.locator('img[src="/images/original/hero-planting.webp"]')).toBeVisible();
     await expect(page.locator('img[src="/images/original/growth-stage-day1.webp"]')).toBeVisible();
     await expect(page.locator('img[src="/images/original/growth-stage-year5.webp"]')).toBeVisible();
+    await expect(page.locator('#header-guest-actions')).toBeVisible();
+    await expect(page.locator('#header-authed-actions')).toBeHidden();
     await expect(page.locator('footer')).toContainText('kavachavyhua@gmail.com');
 
     for (const path of ['/how-it-works', '/nature-thoughts', '/pricing', '/trees', '/guides', '/blog', '/about', '/contact', '/faq']) {
@@ -103,6 +105,13 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
       await admin.from('subscriptions').update({ plan: 'pro', status: 'active' }).eq('user_id', created.user!.id);
       await page.reload();
       await expect(page.locator('text=Plan: pro')).toBeVisible();
+
+      // Navigating to Public site keeps session active and displays Dashboard button
+      await page.click('a:has-text("Public site")');
+      await page.waitForURL('**/');
+      await expect(page.locator('#header-authed-actions a:has-text("Dashboard")')).toBeVisible();
+      await page.click('#header-authed-actions a:has-text("Dashboard")');
+      await page.waitForURL('**/app');
     } finally {
       if (created.user?.id) await admin.auth.admin.deleteUser(created.user.id);
     }
