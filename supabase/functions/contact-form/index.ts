@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Please complete all required fields.' }, 400, cors);
     }
 
-    const supportEmail = Deno.env.get('SUPPORT_EMAIL') || 'support@treequill.com';
+    const supportEmail = Deno.env.get('SUPPORT_EMAIL') || 'kavachavyhua@gmail.com';
     await sendEmailViaResend({
       to: supportEmail,
       replyTo: email,

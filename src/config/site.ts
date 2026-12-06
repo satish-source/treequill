@@ -16,7 +16,7 @@ export const siteConfig = {
   themeColor: '#163020',
   googleSiteVerification: 'YpmdCWM_Avm8Omo8lYHze7GQWBo_KZ5gbqUBDCg6AWY',
   emails: {
-    support: 'support@treequill.com',
+    support: 'kavachavyhua@gmail.com',
     contact: 'hello@treequill.com',
     privacy: 'privacy@treequill.com'
   },
