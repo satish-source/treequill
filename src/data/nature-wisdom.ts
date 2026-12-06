@@ -105,5 +105,47 @@ export const NATURE_MORAL_THOUGHTS: NatureMoralThought[] = [
     quote: 'We do not inherit healthy soil and green streets from our elders alone — we borrow them from our children.',
     reflection:
       'Recording and caring for local trees leaves honest proof of stewardship behind.'
+  },
+  {
+    id: 'moral-water',
+    theme: 'Quiet Promise',
+    quote: 'Every bucket of water carried to a thirsty sapling in summer is a quiet promise kept to the earth.',
+    reflection:
+      'Consistent small acts of care during hot months decide whether a young tree reaches its second rainy season.'
+  },
+  {
+    id: 'moral-guard',
+    theme: 'Shielding the Vulnerable',
+    quote: 'True kindness protects what cannot defend itself — a simple guard gives a young stem time to stand tall.',
+    reflection:
+      'Saplings face grazing livestock, mowers, and fierce winds long before their bark grows thick enough to endure.'
+  },
+  {
+    id: 'moral-habitat',
+    theme: 'Living Neighborhood',
+    quote: 'When you raise one native tree, you do not plant wood alone — you build a home for birds, bees, shade, and rain.',
+    reflection:
+      'Each surviving canopy stitches back broken corridors of pollination, shelter, and living topsoil.'
+  },
+  {
+    id: 'moral-native',
+    theme: 'Respect for Place',
+    quote: 'The wisest canopy belongs to the soil it grows in; native trees know local rains and droughts better than any blueprint.',
+    reflection:
+      'Choosing regionally adapted species reduces summer water stress and nourishes local ecosystems naturally.'
+  },
+  {
+    id: 'moral-community',
+    theme: 'Shared Hands',
+    quote: 'One planter begins a tree line, but a neighborhood that checks on its saplings turns bare roads into living avenues.',
+    reflection:
+      'Schools, families, and community groups keeping simple care notes keep young groves alive year after year.'
+  },
+  {
+    id: 'moral-gratitude',
+    theme: 'Living Gratitude',
+    quote: 'Gratitude toward nature is not spoken only in words — it is written in living leaves, guarded trunks, and cooler soil.',
+    reflection:
+      'Leaving a street corner greener and cooler than we found it is a lasting gift anyone can help grow.'
   }
 ];
