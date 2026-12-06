@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   getEffectivePlan,
   getSupabaseClient,
   isSupabaseConfigured,
+  resolveActiveSession,
   type PlantingRecordRow,
   type ProfileRow,
   type SpeciesRow,
@@ -66,6 +67,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
   const [checkInRecord, setCheckInRecord] = useState<PlantingRecordRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const explicitSignOutRef = useRef(false);
 
   const configured = isSupabaseConfigured();
 
@@ -74,37 +76,72 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
     pageNum = page,
     search = searchQuery,
     cond = conditionFilter,
-    siteStat = siteStatusFilter
+    siteStat = siteStatusFilter,
+    fallbackEmail = userEmail
   ) {
     const supabase = getSupabaseClient();
     const from = pageNum * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
 
-    let query = supabase
-      .from('plantings')
-      .select('*, species(*), planting_photos(*)', { count: 'exact' })
-      .eq('user_id', uid)
-      .is('organization_id', null)
-      .is('deleted_at', null)
-      .order('planting_date', { ascending: false })
-      .range(from, to);
+    const buildPlantingQuery = () => {
+      let query = supabase
+        .from('plantings')
+        .select('*, species(*), planting_photos(*)', { count: 'exact' })
+        .eq('user_id', uid)
+        .is('organization_id', null)
+        .is('deleted_at', null)
+        .order('planting_date', { ascending: false })
+        .range(from, to);
 
-    if (cond) query = query.eq('condition', cond);
-    if (siteStat && siteStat !== 'all') query = query.eq('site_status', siteStat);
-    if (search.trim()) {
-      const term = `%${search.trim()}%`;
-      query = query.or(`location_name.ilike.${term},custom_species_name.ilike.${term},notes.ilike.${term}`);
+      if (cond) query = query.eq('condition', cond);
+      if (siteStat && siteStat !== 'all') query = query.eq('site_status', siteStat);
+      if (search.trim()) {
+        const term = `%${search.trim()}%`;
+        query = query.or(`location_name.ilike.${term},custom_species_name.ilike.${term},notes.ilike.${term}`);
+      }
+      return query;
+    };
+
+    const runBatch = () =>
+      Promise.all([
+        supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+        supabase.from('subscriptions').select('*').eq('user_id', uid).maybeSingle(),
+        supabase.from('species').select('*').order('common_name', { ascending: true }),
+        buildPlantingQuery(),
+        supabase.rpc('get_user_analytics')
+      ]);
+
+    let [profileRes, subRes, speciesRes, listRes, analyticsRes] = await runBatch();
+
+    if (profileRes.error && /jwt|token|401|auth/i.test(profileRes.error.message || '')) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.data.session) {
+        [profileRes, subRes, speciesRes, listRes, analyticsRes] = await runBatch();
+      }
     }
 
-    const [profileRes, subRes, speciesRes, listRes, analyticsRes] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', uid).single(),
-      supabase.from('subscriptions').select('*').eq('user_id', uid).maybeSingle(),
-      supabase.from('species').select('*').order('common_name', { ascending: true }),
-      query,
-      supabase.rpc('get_user_analytics')
-    ]);
+    if (profileRes.data) {
+      setProfile(profileRes.data as ProfileRow);
+    } else if (!profileRes.error) {
+      const emailPrefix = (fallbackEmail || '').split('@')[0] || 'planter';
+      const safeName = emailPrefix.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'planter';
+      setProfile({
+        id: uid,
+        username: safeName.slice(0, 20),
+        display_name: emailPrefix,
+        role: 'user',
+        bio: null,
+        location: null,
+        is_profile_public: false,
+        streak_weeks: 0,
+        last_planted_at: null,
+        is_banned: false,
+        created_at: new Date().toISOString()
+      });
+    } else {
+      setError(toSafeErrorMessage(profileRes.error));
+    }
 
-    if (profileRes.data) setProfile(profileRes.data as ProfileRow);
     if (subRes.data) setSubscription(subRes.data as SubscriptionRow);
     if (speciesRes.data) setSpeciesList(speciesRes.data as SpeciesRow[]);
     if (listRes.data) setPlantings(listRes.data as PlantingRecordRow[]);
@@ -118,32 +155,68 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
       return;
     }
 
+    let active = true;
     const supabase = getSupabaseClient();
-    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        window.location.replace('/login');
+    const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT' && !session) {
+        if (explicitSignOutRef.current) {
+          window.location.replace('/');
+          return;
+        }
+        const recovered = await resolveActiveSession();
+        if (active && !recovered) {
+          window.location.replace('/login');
+        }
+        return;
+      }
+      if (session) {
+        setUserId(session.user.id);
+        setUserEmail(session.user.email || '');
       }
     });
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!data.session) {
+    const validTabs: WorkspaceTab[] = [
+      'dashboard',
+      'plantings',
+      'map',
+      'analytics',
+      'reminders',
+      'certificates',
+      'org',
+      'billing',
+      'settings',
+      'admin',
+      'checkout-result'
+    ];
+    const handlePopState = () => {
+      const seg = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/')[1] as WorkspaceTab | undefined;
+      setTab(seg && validTabs.includes(seg) ? seg : 'dashboard');
+    };
+    window.addEventListener('popstate', handlePopState);
+
+    resolveActiveSession().then(async (session) => {
+      if (!active) return;
+      if (!session) {
         window.location.replace('/login');
         return;
       }
-      const u = data.session.user;
+      const u = session.user;
       setUserId(u.id);
       setUserEmail(u.email || '');
       try {
-        await loadWorkspaceData(u.id);
+        await loadWorkspaceData(u.id, page, searchQuery, conditionFilter, siteStatusFilter, u.email || '');
       } catch (err) {
-        setError(toSafeErrorMessage(err));
+        if (active) setError(toSafeErrorMessage(err));
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     });
 
     return () => {
+      active = false;
       authSub.subscription.unsubscribe();
+      window.removeEventListener('popstate', handlePopState);
     };
   }, [configured]);
 
@@ -216,6 +289,7 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
   }
 
   async function handleSignOut() {
+    explicitSignOutRef.current = true;
     await getSupabaseClient().auth.signOut();
     window.location.replace('/');
   }
@@ -232,8 +306,45 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
     );
   }
 
-  if (loading || !profile) {
+  if (loading) {
     return <p className="text-sm text-[var(--text-secondary)] py-12">Loading your Treequill workspace...</p>;
+  }
+
+  if (!profile) {
+    return (
+      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 text-sm space-y-3">
+        <h1 className="font-serif-display text-xl font-bold">Workspace session could not load your profile</h1>
+        <p className="text-[var(--text-secondary)]">
+          {error || 'Please check your connection and retry loading your workspace.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              setLoading(true);
+              setError(null);
+              try {
+                await loadWorkspaceData(userId);
+              } catch (err) {
+                setError(toSafeErrorMessage(err));
+              } finally {
+                setLoading(false);
+              }
+            }}
+            className="rounded-md bg-[#163020] px-4 py-2 text-xs font-semibold text-white"
+          >
+            Retry loading dashboard
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="rounded-md border border-[var(--border-color)] px-4 py-2 text-xs font-semibold"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const plan = getEffectivePlan(subscription);

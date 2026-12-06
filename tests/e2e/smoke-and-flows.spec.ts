@@ -112,6 +112,18 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
       await expect(page.locator('#header-authed-actions a:has-text("Dashboard")')).toBeVisible();
       await page.click('#header-authed-actions a:has-text("Dashboard")');
       await page.waitForURL('**/app');
+      await expect(page.locator('h1')).toBeVisible();
+
+      // Clicking Dashboard inside AppLayout and returning via Community feed stays signed in
+      await page.click('nav[aria-label="Workspace navigation"] a:has-text("Dashboard")');
+      await page.waitForURL('**/app');
+      await expect(page.locator('h1')).toBeVisible();
+      await page.click('a:has-text("Community feed")');
+      await page.waitForURL('**/leaderboard');
+      await expect(page.locator('#header-authed-actions a:has-text("Dashboard")')).toBeVisible();
+      await page.click('#header-authed-actions a:has-text("Dashboard")');
+      await page.waitForURL('**/app');
+      await expect(page.locator('h1')).toBeVisible();
     } finally {
       if (created.user?.id) await admin.auth.admin.deleteUser(created.user.id);
     }

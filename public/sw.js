@@ -1,4 +1,4 @@
-const CACHE_NAME = 'treequill-shell-v1';
+const CACHE_NAME = 'treequill-shell-v2';
 const SHELL_URLS = ['/', '/app', '/app/plantings', '/login', '/offline'];
 
 self.addEventListener('install', (event) => {
@@ -27,13 +27,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML documents with cached fallback for offline /app use
+  // Network-first for HTML documents with cached fallback for offline use
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          const isAuthSensitive =
+            url.pathname === '/app' ||
+            url.pathname.startsWith('/app/') ||
+            url.pathname === '/login' ||
+            url.pathname === '/signup' ||
+            url.pathname === '/verify-email';
+          if (res.ok && res.type === 'basic' && !isAuthSensitive) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return res;
         })
         .catch(async () => {
@@ -51,8 +59,10 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            if (res.ok && res.type === 'basic') {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
             return res;
           })
       )

@@ -99,10 +99,17 @@ const props = Astro.props;
                   Log in
                 </a>
               </li>
-              <li id="mobile-authed-item" class="hidden">
+              <li id="mobile-authed-item" class="hidden space-y-1">
                 <a href="/app" class="block rounded px-2.5 py-1.5 font-semibold text-[#2E6F40] dark:text-[#74C69D] hover:bg-[var(--bg-subtle)]">
                   Open Dashboard
                 </a>
+                <button
+                  type="button"
+                  id="mobile-signout-btn"
+                  class="w-full text-left block rounded px-2.5 py-1.5 font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  Sign out
+                </button>
               </li>
             </ul>
           </div>
@@ -211,16 +218,50 @@ const props = Astro.props;
         syncLabel();
       });
     })();
+
+    (() => {
+      try {
+        let hasSession = false;
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith('sb-') || !k.endsWith('-auth-token')) continue;
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.access_token || parsed.refresh_token)) {
+            hasSession = true;
+            break;
+          }
+        }
+        if (hasSession) {
+          const guest = document.getElementById('header-guest-actions');
+          const authed = document.getElementById('header-authed-actions');
+          const mGuest = document.getElementById('mobile-guest-item');
+          const mAuthed = document.getElementById('mobile-authed-item');
+          if (guest) {
+            guest.classList.add('hidden');
+            guest.classList.remove('inline-flex');
+          }
+          if (authed) {
+            authed.classList.remove('hidden');
+            authed.classList.add('inline-flex');
+          }
+          if (mGuest) mGuest.classList.add('hidden');
+          if (mAuthed) mAuthed.classList.remove('hidden');
+        }
+      } catch {}
+    })();
   </script>
 
   <script>
-    import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+    import { getSupabaseClient, isSupabaseConfigured, resolveActiveSession } from '@/lib/supabase';
 
     const guestActions = document.getElementById('header-guest-actions');
     const authedActions = document.getElementById('header-authed-actions');
     const mobileGuest = document.getElementById('mobile-guest-item');
     const mobileAuthed = document.getElementById('mobile-authed-item');
     const signOutBtn = document.getElementById('header-signout-btn');
+    const mobileSignOutBtn = document.getElementById('mobile-signout-btn');
 
     function setHeaderSignedIn(signedIn: boolean) {
       if (guestActions) {
@@ -237,16 +278,31 @@ const props = Astro.props;
 
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseClient();
-      supabase.auth.getSession().then(({ data }) => {
-        setHeaderSignedIn(Boolean(data.session));
+      const syncHeaderAuth = () => {
+        resolveActiveSession({ attemptRefresh: false }).then((session) => {
+          setHeaderSignedIn(Boolean(session));
+        });
+      };
+
+      syncHeaderAuth();
+      window.addEventListener('pageshow', syncHeaderAuth);
+
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          setHeaderSignedIn(false);
+        } else if (session) {
+          setHeaderSignedIn(true);
+        } else {
+          syncHeaderAuth();
+        }
       });
-      supabase.auth.onAuthStateChange((_event, session) => {
-        setHeaderSignedIn(Boolean(session));
-      });
-      signOutBtn?.addEventListener('click', async () => {
+
+      const handleHeaderSignOut = async () => {
         await supabase.auth.signOut();
         setHeaderSignedIn(false);
-      });
+      };
+      signOutBtn?.addEventListener('click', handleHeaderSignOut);
+      mobileSignOutBtn?.addEventListener('click', handleHeaderSignOut);
     }
   </script>
 </BaseLayout>

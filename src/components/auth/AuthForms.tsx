@@ -1,5 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured, resolveActiveSession } from '@/lib/supabase';
 import { loginSchema, passwordSchema, signupSchema } from '@/lib/validation/schemas';
 import { toSafeErrorMessage } from '@/lib/errors';
 
@@ -106,11 +106,13 @@ function OAuthButtons({
 function useRedirectAuthenticatedToApp(configured: boolean) {
   useEffect(() => {
     if (!configured) return;
-    getSupabaseClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (data.session) window.location.replace('/app');
-      });
+    let active = true;
+    resolveActiveSession().then((session) => {
+      if (active && session) window.location.replace('/app');
+    });
+    return () => {
+      active = false;
+    };
   }, [configured]);
 }
 

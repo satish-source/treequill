@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 
 export type PlanTier = 'free' | 'pro' | 'team';
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete';
@@ -187,4 +187,43 @@ export function getSupabaseClient(): SupabaseClient {
     });
   }
   return cachedClient;
+}
+
+export function hasStoredSupabaseSessionHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { access_token?: string; refresh_token?: string } | null;
+      if (parsed && (parsed.access_token || parsed.refresh_token)) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export async function resolveActiveSession(options?: { attemptRefresh?: boolean }): Promise<Session | null> {
+  const attemptRefresh = options?.attemptRefresh ?? true;
+  const supabase = getSupabaseClient();
+  const first = await supabase.auth.getSession();
+  if (first.data.session) return first.data.session;
+
+  if (hasStoredSupabaseSessionHint()) {
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    const second = await supabase.auth.getSession();
+    if (second.data.session) return second.data.session;
+
+    if (attemptRefresh) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.data.session) return refreshed.data.session;
+    }
+  }
+
+  return null;
 }
