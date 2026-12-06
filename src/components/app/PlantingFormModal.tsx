@@ -247,10 +247,10 @@ export function PlantingFormModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="planting-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+      className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 p-3 sm:p-6"
     >
-      <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 shadow-xl my-8 max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3 mb-5">
+      <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-xl flex flex-col max-h-[90vh] overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between border-b border-[var(--border-color)] px-5 py-3.5">
           <h2 id="planting-modal-title" className="font-serif-display text-xl font-bold">
             {editingRecord
               ? 'Edit planting record'
@@ -267,30 +267,30 @@ export function PlantingFormModal({
           </button>
         </div>
 
-        {isReplant && replantFromRecord && (
-          <div className="mb-4 rounded-lg border border-[#2E6F40]/40 bg-[#2E6F40]/10 p-3 text-xs space-y-2">
-            <p className="font-semibold text-[var(--text-primary)]">
-              Replanting at saved coordinates ({replantFromRecord.latitude.toFixed(4)},{' '}
-              {replantFromRecord.longitude.toFixed(4)}).
-            </p>
-            <p className="text-[var(--text-secondary)]">
-              {replantFromRecord.protection_type === 'none' || !replantFromRecord.protection_type
-                ? 'The previous sapling had no tree guard, so we pre-selected a Wire Mesh Cage to protect this replacement.'
-                : 'Your saved pit coordinates and site details are pre-filled below.'}
-            </p>
-            <label className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={archivePreviousSpot}
-                onChange={(e) => setArchivePreviousSpot(e.target.checked)}
-                className="rounded border-[var(--border-color)]"
-              />
-              <span>Mark previous lost/damaged record as Replanted (frees active tree count &amp; preserves history)</span>
-            </label>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {isReplant && replantFromRecord && (
+              <div className="rounded-lg border border-[#2E6F40]/40 bg-[#2E6F40]/10 p-3 text-xs space-y-2">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  Replanting at saved coordinates ({replantFromRecord.latitude.toFixed(4)},{' '}
+                  {replantFromRecord.longitude.toFixed(4)}).
+                </p>
+                <p className="text-[var(--text-secondary)]">
+                  {replantFromRecord.protection_type === 'none' || !replantFromRecord.protection_type
+                    ? 'The previous sapling had no tree guard, so we pre-selected a Wire Mesh Cage to protect this replacement.'
+                    : 'Your saved pit coordinates and site details are pre-filled below.'}
+                </p>
+                <label className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={archivePreviousSpot}
+                    onChange={(e) => setArchivePreviousSpot(e.target.checked)}
+                    className="rounded border-[var(--border-color)]"
+                  />
+                  <span>Mark previous lost/damaged record as Replanted (frees active tree count &amp; preserves history)</span>
+                </label>
+              </div>
+            )}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label htmlFor="species-search" className="text-sm font-medium">
@@ -456,7 +456,7 @@ export function PlantingFormModal({
                 Use my GPS location
               </button>
             </div>
-            <Suspense fallback={<div className="h-52 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 text-xs">Loading map picker...</div>}>
+            <Suspense fallback={<div className="h-44 sm:h-52 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 text-xs">Loading map picker...</div>}>
               <LeafletMap
                 pickerMode={true}
                 latitude={latitude}
@@ -465,7 +465,7 @@ export function PlantingFormModal({
                   setLatitude(lat);
                   setLongitude(lng);
                 }}
-                heightClass="h-52"
+                heightClass="h-44 sm:h-52"
               />
             </Suspense>
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -534,13 +534,15 @@ export function PlantingFormModal({
             <span>Include this planting on my opt-in public profile (coordinates stay hidden unless shared)</span>
           </label>
 
+          </div>
+
           {error && (
-            <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+            <div role="alert" className="shrink-0 mx-5 mb-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
               {error}
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="shrink-0 flex justify-end gap-3 border-t border-[var(--border-color)] bg-[var(--bg-surface)] px-5 py-3">
             <button
               type="button"
               onClick={onClose}

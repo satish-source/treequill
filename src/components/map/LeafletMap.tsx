@@ -47,11 +47,11 @@ export function LeafletMap({
 
     const map = L.map(containerRef.current, {
       center: initialCenter,
-      zoom: pickerMode ? 5 : records.length > 0 ? 4 : 2,
+      zoom: pickerMode ? 10 : records.length > 0 ? 11 : 2,
       scrollWheelZoom: false
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
@@ -59,6 +59,16 @@ export function LeafletMap({
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     layerGroupRef.current = group;
+
+    const rafId = requestAnimationFrame(() => map.invalidateSize());
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 180);
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => map.invalidateSize())
+        : null;
+    if (observer && containerRef.current) {
+      observer.observe(containerRef.current);
+    }
 
     if (pickerMode && onPickCoordinates) {
       map.on('click', (e: L.LeafletMouseEvent) => {
@@ -69,6 +79,9 @@ export function LeafletMap({
     }
 
     return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(resizeTimer);
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -200,9 +213,16 @@ export function LeafletMap({
     renderClusters();
     map.on('moveend zoomend', renderClusters);
 
-    if (records.length > 0) {
+    if (records.length === 1 && records[0]) {
+      map.setView([records[0].latitude, records[0].longitude], 11);
+    } else if (records.length > 1 && records[0]) {
       const latLngs = records.map((r) => [r.latitude, r.longitude] as [number, number]);
-      map.fitBounds(L.latLngBounds(latLngs), { padding: [36, 36], maxZoom: 12 });
+      const bounds = L.latLngBounds(latLngs);
+      if (bounds.getSouthWest().equals(bounds.getNorthEast())) {
+        map.setView([records[0].latitude, records[0].longitude], 12);
+      } else {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
+      }
     }
 
     return () => {
@@ -213,7 +233,7 @@ export function LeafletMap({
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-xl border border-[var(--border-color)] overflow-hidden bg-[var(--bg-subtle)] ${heightClass}`}
+      className={`relative isolate z-0 w-full rounded-xl border border-[var(--border-color)] overflow-hidden bg-[var(--bg-subtle)] ${heightClass}`}
       aria-label={pickerMode ? 'Interactive map coordinate picker' : 'Map of recorded tree plantings'}
     />
   );

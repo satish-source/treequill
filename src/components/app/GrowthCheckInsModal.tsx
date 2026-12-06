@@ -162,10 +162,10 @@ export function GrowthCheckInsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="checkin-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+      className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/50 p-3 sm:p-6"
     >
-      <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 shadow-xl my-8 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3 mb-5">
+      <div className="w-full max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-xl flex flex-col max-h-[90vh] overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between border-b border-[var(--border-color)] px-5 py-3.5">
           <div>
             <h2 id="checkin-modal-title" className="font-serif-display text-xl font-bold">
               Growth timeline: {speciesLabel}
@@ -174,10 +174,16 @@ export function GrowthCheckInsModal({
               Planted {record.trees_count} tree(s) on {record.planting_date}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="text-sm text-[var(--text-secondary)] hover:underline">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md px-2.5 py-1 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+          >
             Close
           </button>
         </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
 
         <form onSubmit={handleAddCheckIn} className="mb-6 space-y-3 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -346,6 +352,7 @@ export function GrowthCheckInsModal({
               ))}
             </ol>
           )}
+        </div>
         </div>
       </div>
     </div>

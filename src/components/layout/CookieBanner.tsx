@@ -62,7 +62,7 @@ export function CookieBanner() {
   return (
     <aside
       aria-label="Cookie preference banner"
-      className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 shadow-lg text-xs"
+      className="fixed bottom-4 left-4 right-4 z-[1100] mx-auto max-w-2xl rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 shadow-lg text-xs"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-[var(--text-secondary)] leading-relaxed">

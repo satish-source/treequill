@@ -71,3 +71,12 @@
     outline-offset: 2px;
   }
 }
+
+/* Isolate Leaflet stacking inside maps and eliminate Windows HiDPI tile corner seams */
+.leaflet-container {
+  isolation: isolate;
+}
+
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal;
+}
