@@ -77,6 +77,7 @@ export const siteConfig = {
     product: [
       { label: 'How it works', href: '/how-it-works' },
       { label: 'Community growth feed', href: '/leaderboard' },
+      { label: 'Nature morals & Shayari', href: '/nature-thoughts' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Species guides', href: '/trees' },
       { label: 'Planting guides', href: '/guides' },

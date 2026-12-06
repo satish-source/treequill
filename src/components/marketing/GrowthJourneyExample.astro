@@ -1,0 +1,55 @@
+---
+import { GROWTH_JOURNEY_EXAMPLES } from '@/data/nature-wisdom';
+---
+
+<div class="mt-14 space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+        Illustrative Growth Example
+      </p>
+      <h3 class="mt-1 font-serif-display text-2xl font-bold text-[var(--text-primary)]">
+        From planting day to five-year shade canopy
+      </h3>
+      <p class="mt-1 text-sm text-[var(--text-secondary)]">
+        Visual example of how one tracked tree grows stage by stage when watered, guarded, and checked in over time.
+      </p>
+    </div>
+    <a
+      href="/signup"
+      class="shrink-0 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-page)]"
+    >
+      Track your own tree &rarr;
+    </a>
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    {GROWTH_JOURNEY_EXAMPLES.map((stage, index) => (
+      <figure class="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] flex flex-col">
+        <div class="relative aspect-[3/2] w-full overflow-hidden bg-[var(--bg-subtle)]">
+          <img
+            src={stage.imagePath}
+            alt={stage.imageAlt}
+            width="900"
+            height="600"
+            loading="lazy"
+            class="h-full w-full object-cover"
+          />
+          <span class="absolute top-2.5 left-2.5 rounded-md bg-[#163020]/90 px-2.5 py-1 text-[11px] font-bold text-white">
+            0{index + 1} • {stage.timeframe}
+          </span>
+        </div>
+        <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-[var(--accent-secondary)]">
+              <span>{stage.stageLabel}</span>
+              <span>{stage.heightExample}</span>
+            </div>
+            <p class="mt-1 text-xs font-medium text-[var(--accent-warm)]">{stage.statusLabel}</p>
+            <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{stage.caption}</p>
+          </div>
+        </div>
+      </figure>
+    ))}
+  </div>
+</div>

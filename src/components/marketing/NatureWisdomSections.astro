@@ -1,0 +1,99 @@
+---
+import { HINDI_NATURE_SHAYARI, NATURE_MORAL_THOUGHTS } from '@/data/nature-wisdom';
+
+interface Props {
+  limit?: number;
+  showFullLink?: boolean;
+}
+
+const { limit, showFullLink = false } = Astro.props;
+const morals = typeof limit === 'number' ? NATURE_MORAL_THOUGHTS.slice(0, limit) : NATURE_MORAL_THOUGHTS;
+const shayaris = typeof limit === 'number' ? HINDI_NATURE_SHAYARI.slice(0, limit) : HINDI_NATURE_SHAYARI;
+---
+
+<div class="space-y-14">
+  <!-- Section 1: Moral Thoughts on Nature (English) -->
+  <section aria-labelledby="nature-morals-heading" class="space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+          Nature Ethics &amp; Reflections
+        </p>
+        <h2 id="nature-morals-heading" class="mt-1 font-serif-display text-3xl font-bold text-[var(--text-primary)]">
+          Moral thoughts on nature and tree stewardship
+        </h2>
+      </div>
+      {showFullLink && (
+        <a
+          href="/nature-thoughts"
+          class="text-sm font-semibold text-[var(--accent-secondary)] underline underline-offset-4"
+        >
+          Read all thoughts &amp; Shayari &rarr;
+        </a>
+      )}
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-3">
+      {morals.map((item) => (
+        <blockquote class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-warm)]">
+              {item.theme}
+            </p>
+            <p class="font-serif-display text-lg font-semibold leading-snug text-[var(--text-primary)]">
+              &ldquo;{item.quote}&rdquo;
+            </p>
+          </div>
+          <p class="text-xs leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-3">
+            {item.reflection}
+          </p>
+        </blockquote>
+      ))}
+    </div>
+  </section>
+
+  <!-- Section 2: Hindi Shayari on Trees & Nature (Separate dedicated section) -->
+  <section
+    aria-labelledby="hindi-shayari-heading"
+    lang="hi"
+    class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-6 sm:p-8 space-y-6"
+  >
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-warm)]" lang="en">
+          Hindi Shayari • प्रकृति और वृक्ष
+        </p>
+        <h2 id="hindi-shayari-heading" class="mt-1 font-serif-display text-3xl font-bold text-[var(--text-primary)]">
+          पेड़ और प्रकृति पर शायरी (Hindi Shayari)
+        </h2>
+      </div>
+      {showFullLink && (
+        <a
+          href="/nature-thoughts#hindi-shayari"
+          lang="en"
+          class="text-sm font-semibold text-[var(--accent-secondary)] underline underline-offset-4"
+        >
+          View all Hindi Shayari &rarr;
+        </a>
+      )}
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-3">
+      {shayaris.map((item) => (
+        <article class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <h3 class="text-xs font-semibold text-[var(--accent-secondary)]">{item.title}</h3>
+            <p class="text-base font-semibold leading-relaxed text-[var(--text-primary)]">
+              {item.lines[0]}
+              <br />
+              {item.lines[1]}
+            </p>
+          </div>
+          <p lang="en" class="text-xs italic leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border-color)] pt-3">
+            {item.meaning}
+          </p>
+        </article>
+      ))}
+    </div>
+  </section>
+</div>

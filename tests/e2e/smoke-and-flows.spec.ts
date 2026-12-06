@@ -11,9 +11,11 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
     await expect(page).toHaveTitle('Treequill: Tree Planting Tracker');
     await expect(page.locator('h1')).toContainText('Record every tree you plant and follow how it grows.');
     await expect(page.locator('img[src="/images/original/hero-planting.webp"]')).toBeVisible();
+    await expect(page.locator('img[src="/images/original/growth-stage-day1.webp"]')).toBeVisible();
+    await expect(page.locator('img[src="/images/original/growth-stage-year5.webp"]')).toBeVisible();
     await expect(page.locator('footer')).toContainText('kavachavyhua@gmail.com');
 
-    for (const path of ['/how-it-works', '/pricing', '/trees', '/guides', '/blog', '/about', '/contact', '/faq']) {
+    for (const path of ['/how-it-works', '/nature-thoughts', '/pricing', '/trees', '/guides', '/blog', '/about', '/contact', '/faq']) {
       const res = await page.goto(path);
       expect(res?.status(), `Route ${path} should return 200`).toBe(200);
       await expect(page.locator('h1')).toHaveCount(1);
