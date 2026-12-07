@@ -32,6 +32,7 @@ const NON_INDEXABLE_PREFIXES = [
   '/u',
   '/verify',
   '/leaderboard',
+  '/offline',
   '/404'
 ];
 

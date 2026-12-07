@@ -10,5 +10,6 @@ Disallow: /reset-password
 Disallow: /u/
 Disallow: /verify/
 Disallow: /leaderboard
+Disallow: /offline
 
 Sitemap: https://treequill.pages.dev/sitemap-index.xml

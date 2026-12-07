@@ -39,3 +39,6 @@
 
 /leaderboard
   X-Robots-Tag: noindex, nofollow
+
+/offline
+  X-Robots-Tag: noindex, nofollow

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'treequill-shell-v2';
+const CACHE_NAME = 'treequill-shell-v3';
 const SHELL_URLS = ['/', '/app', '/app/plantings', '/login', '/offline'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/app', '/login', '/manifest.webmanifest']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/app', '/login', '/offline', '/manifest.webmanifest']))
   );
   self.skipWaiting();
 });
@@ -46,7 +46,11 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           const cached = await caches.match(request);
-          return cached || (await caches.match('/app')) || (await caches.match('/'));
+          if (cached) return cached;
+          if (url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+            return (await caches.match('/app')) || (await caches.match('/offline')) || (await caches.match('/'));
+          }
+          return (await caches.match('/offline')) || (await caches.match('/'));
         })
     );
     return;

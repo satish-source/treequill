@@ -16,6 +16,7 @@ const NON_INDEXABLE_PATHS = [
   '/u',
   '/verify',
   '/leaderboard',
+  '/offline',
   '/404'
 ];
 

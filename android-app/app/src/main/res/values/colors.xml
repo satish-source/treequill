@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="forest_dark">#163020</color>
+    <color name="forest_accent">#2E6F40</color>
+    <color name="leaf_mint">#74C69D</color>
+    <color name="paper_bg">#FAF9F6</color>
+    <color name="text_primary">#111C15</color>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Treequill" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/forest_dark</item>
+        <item name="colorPrimaryDark">@color/forest_dark</item>
+        <item name="colorAccent">@color/forest_accent</item>
+        <item name="android:statusBarColor">@color/forest_dark</item>
+        <item name="android:navigationBarColor">@color/forest_dark</item>
+    </style>
+</resources>

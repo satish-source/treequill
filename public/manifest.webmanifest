@@ -1,12 +1,15 @@
 {
+  "id": "/app",
   "name": "Treequill: Tree Planting Tracker",
   "short_name": "Treequill",
   "description": "Record every tree you plant and follow how it grows.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#FAF9F6",
   "theme_color": "#163020",
+  "categories": ["utilities", "education", "lifestyle"],
   "icons": [
     {
       "src": "/images/icons/icon-192.png",
@@ -23,6 +26,20 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Record a Tree Planting",
+      "short_name": "Plant Tree",
+      "url": "/app",
+      "icons": [{ "src": "/images/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Species Planting Guides",
+      "short_name": "Species",
+      "url": "/trees",
+      "icons": [{ "src": "/images/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

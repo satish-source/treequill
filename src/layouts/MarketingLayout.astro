@@ -39,6 +39,13 @@ const props = Astro.props;
       <div class="flex items-center gap-2.5">
         <button
           type="button"
+          id="pwa-install-btn"
+          class="hidden rounded-md border border-[#2E6F40]/40 bg-[#2E6F40]/10 px-2.5 py-1.5 text-xs font-semibold text-[#163020] dark:text-[#74C69D] hover:bg-[#2E6F40]/20 transition-colors cursor-pointer"
+        >
+          Install app
+        </button>
+        <button
+          type="button"
           id="theme-toggle-btn"
           aria-label="Toggle color theme"
           class="rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
@@ -304,5 +311,36 @@ const props = Astro.props;
       signOutBtn?.addEventListener('click', handleHeaderSignOut);
       mobileSignOutBtn?.addEventListener('click', handleHeaderSignOut);
     }
+
+    const pwaInstallBtn = document.getElementById('pwa-install-btn');
+    let deferredInstallPrompt: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+    const isIosSafari = /iPad|iPhone|iPod/.test(navigator.userAgent) && !isStandalone;
+
+    if (isIosSafari && pwaInstallBtn) {
+      pwaInstallBtn.classList.remove('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e as unknown as {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: string }>;
+      };
+      pwaInstallBtn?.classList.remove('hidden');
+    });
+
+    pwaInstallBtn?.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        await deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        pwaInstallBtn.classList.add('hidden');
+      } else if (isIosSafari) {
+        alert('To install Treequill on iPhone/iPad: tap the Share button in Safari, then choose "Add to Home Screen".');
+      }
+    });
   </script>
 </BaseLayout>

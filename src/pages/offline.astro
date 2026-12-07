@@ -1,0 +1,38 @@
+---
+import MarketingLayout from '@/layouts/MarketingLayout.astro';
+import { formatPageTitle } from '@/lib/seo';
+---
+
+<MarketingLayout
+  title={formatPageTitle('Offline')}
+  description="Treequill offline fallback page."
+  pathname="/offline"
+  noindex={true}
+>
+  <section class="mx-auto max-w-xl px-4 py-20 text-center space-y-5">
+    <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-warm)]">
+      Offline Mode
+    </p>
+    <h1 class="font-serif-display text-3xl font-bold text-[var(--text-primary)]">
+      You are offline right now
+    </h1>
+    <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+      You can still open your workspace to queue new tree plantings locally in your browser — Treequill will sync them automatically once your signal returns.
+    </p>
+    <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <a
+        href="/app"
+        class="rounded-md bg-[#163020] dark:bg-[#52b788] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#0f1a13]"
+      >
+        Open offline workspace
+      </a>
+      <button
+        type="button"
+        onclick="window.location.reload()"
+        class="rounded-md border border-[var(--border-color)] px-5 py-2.5 text-sm font-semibold"
+      >
+        Retry connection
+      </button>
+    </div>
+  </section>
+</MarketingLayout>
