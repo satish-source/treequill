@@ -20,6 +20,7 @@ import {
 } from '@/lib/image-upload';
 import { enqueueOfflinePlanting } from '@/lib/offline-queue';
 import { SPECIES_GUIDES } from '@/data/species-guides';
+import { CameraProofPicker } from './CameraProofPicker';
 import { PhotoThumbnails } from './PhotoThumbnails';
 
 const LeafletMap = lazy(() =>
@@ -90,17 +91,6 @@ export function PlantingFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPlantingGuide, setShowPlantingGuide] = useState(!editingRecord);
-  const [selectedPreviewUrl, setSelectedPreviewUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!selectedFile) {
-      setSelectedPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(selectedFile);
-    setSelectedPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [selectedFile]);
 
   useEffect(() => {
     if (!editingRecord?.id) return;
@@ -667,22 +657,10 @@ export function PlantingFormModal({
                 />
               </div>
             )}
-            {selectedPreviewUrl && (
-              <div className="flex items-center gap-3 rounded-md border border-[#2E6F40]/30 bg-[var(--bg-page)] p-2">
-                <img
-                  src={selectedPreviewUrl}
-                  alt="Selected planting proof preview"
-                  className="h-14 w-20 rounded object-cover"
-                />
-                <span className="text-xs text-[var(--text-secondary)] truncate">{selectedFile?.name}</span>
-              </div>
-            )}
-            <input
-              id="p-photo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="block w-full text-xs text-[var(--text-secondary)]"
+            <CameraProofPicker
+              inputId="p-photo"
+              selectedFile={selectedFile}
+              onSelectFile={setSelectedFile}
             />
           </div>
 

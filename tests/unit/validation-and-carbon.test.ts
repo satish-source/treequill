@@ -11,6 +11,7 @@ import { buildPlantingsCsv } from '@/lib/csv';
 import { toSafeErrorMessage } from '@/lib/errors';
 import { generateTreeTagPdfBytes } from '@/lib/pdf';
 import { getEffectivePlan } from '@/lib/supabase';
+import { validateImageFile } from '@/lib/image-upload';
 import { SPECIES_GUIDES } from '@/data/species-guides';
 
 describe('Validation, carbon math, CSV, and species catalog', () => {
@@ -266,5 +267,19 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
         now
       )
     ).toBe('free');
+  });
+
+  it('validates camera & gallery image files cleanly before compression', () => {
+    const okCameraJpeg = new File([new Uint8Array(1024)], 'camera.jpg', { type: 'image/jpeg' });
+    const bigCameraJpeg = new File([new Uint8Array(1)], 'big.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(bigCameraJpeg, 'size', { value: 12 * 1024 * 1024 });
+    const hugeFile = new File([new Uint8Array(1)], 'huge.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(hugeFile, 'size', { value: 25 * 1024 * 1024 });
+    const badMime = new File([new Uint8Array(16)], 'doc.pdf', { type: 'application/pdf' });
+
+    expect(validateImageFile(okCameraJpeg)).toBeNull();
+    expect(validateImageFile(bigCameraJpeg)).toBeNull();
+    expect(validateImageFile(hugeFile)).toContain('20 MB');
+    expect(validateImageFile(badMime)).toContain('allowed');
   });
 });

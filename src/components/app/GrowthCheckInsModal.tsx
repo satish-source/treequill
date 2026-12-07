@@ -21,6 +21,7 @@ import {
   sanitizeImageForUpload,
   signPlantingPhotoUrls
 } from '@/lib/image-upload';
+import { CameraProofPicker } from './CameraProofPicker';
 import { PhotoThumbnails } from './PhotoThumbnails';
 
 interface Props {
@@ -396,24 +397,23 @@ export function GrowthCheckInsModal({
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-3">
             <input
               type="text"
               placeholder="Observations (damage details, watering needed, guard condition...)"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-sm"
+              className="w-full rounded border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-sm"
             />
-            <div>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-                className="block w-full text-xs text-[var(--text-secondary)]"
-              />
-              <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                Proof photo ({plan === 'team' ? 'up to 10' : plan === 'pro' ? 'up to 5' : '1'} per planting). Uploading a photo verifies this planting site.
+            <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] p-3 space-y-2">
+              <p className="text-xs font-medium text-[var(--text-primary)]">
+                Add progress or proof photo ({plan === 'team' ? 'up to 10' : plan === 'pro' ? 'up to 5' : '1'} per planting)
               </p>
+              <CameraProofPicker
+                inputId="checkin-photo"
+                selectedFile={photo}
+                onSelectFile={setPhoto}
+              />
             </div>
           </div>
           {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}
