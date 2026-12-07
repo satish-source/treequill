@@ -1,6 +1,7 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import BrandMark from '@/components/BrandMark.astro';
+import MobileAppNav from '@/components/MobileAppNav.astro';
 import { siteConfig } from '@/config/site';
 
 interface Props {
@@ -26,7 +27,9 @@ const { title, description, pathname } = Astro.props;
     </div>
   </header>
 
-  <main id="main-content" class="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+  <main id="main-content" class="flex-1 mx-auto w-full max-w-7xl px-4 py-8 pb-20 md:pb-8 sm:px-6">
     <slot />
   </main>
+
+  <MobileAppNav pathname={pathname} />
 </BaseLayout>

@@ -1,0 +1,42 @@
+---
+interface Props {
+  pathname: string;
+}
+
+const { pathname } = Astro.props;
+const clean = pathname.replace(/\/+$/, '') || '/';
+
+const items = [
+  { label: 'Home', href: '/', match: (p: string) => p === '/' },
+  { label: 'Species', href: '/trees', match: (p: string) => p === '/trees' || p.startsWith('/trees/') },
+  { label: 'Workspace', href: '/app', match: (p: string) => p === '/app' || p.startsWith('/app/') },
+  { label: 'Feed', href: '/leaderboard', match: (p: string) => p === '/leaderboard' },
+  { label: 'Morals', href: '/nature-thoughts', match: (p: string) => p === '/nature-thoughts' }
+];
+---
+
+<nav
+  aria-label="Mobile app navigation"
+  class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[var(--border-color)] bg-[var(--bg-surface)]/95 backdrop-blur-md"
+>
+  <ul class="grid grid-cols-5 text-[11px] font-medium">
+    {items.map((item) => {
+      const active = item.match(clean);
+      return (
+        <li>
+          <a
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            class={`flex flex-col items-center justify-center py-2.5 px-1 transition-colors ${
+              active
+                ? 'font-bold text-[#163020] dark:text-[#74C69D] bg-[#2E6F40]/10'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span>{item.label}</span>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</nav>

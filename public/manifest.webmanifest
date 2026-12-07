@@ -1,9 +1,9 @@
 {
-  "id": "/app",
+  "id": "/",
   "name": "Treequill: Tree Planting Tracker",
   "short_name": "Treequill",
   "description": "Record every tree you plant and follow how it grows.",
-  "start_url": "/app",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -30,7 +30,13 @@
   ],
   "shortcuts": [
     {
-      "name": "Record a Tree Planting",
+      "name": "Home & Impact",
+      "short_name": "Home",
+      "url": "/",
+      "icons": [{ "src": "/images/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Open Workspace",
       "short_name": "Plant Tree",
       "url": "/app",
       "icons": [{ "src": "/images/icons/icon-192.png", "sizes": "192x192" }]

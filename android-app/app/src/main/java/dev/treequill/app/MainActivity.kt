@@ -32,7 +32,7 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val START_URL = "https://treequill.pages.dev/app"
+        private const val START_URL = "https://treequill.pages.dev/"
         private const val ALLOWED_HOST = "treequill.pages.dev"
     }
 

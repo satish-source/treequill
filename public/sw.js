@@ -1,9 +1,18 @@
-const CACHE_NAME = 'treequill-shell-v3';
-const SHELL_URLS = ['/', '/app', '/app/plantings', '/login', '/offline'];
+const CACHE_NAME = 'treequill-shell-v4';
+const SHELL_URLS = [
+  '/',
+  '/trees',
+  '/nature-thoughts',
+  '/how-it-works',
+  '/app',
+  '/login',
+  '/offline',
+  '/manifest.webmanifest'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/app', '/login', '/offline', '/manifest.webmanifest']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS))
   );
   self.skipWaiting();
 });
