@@ -25,6 +25,9 @@ interface PublicPlantingItem {
   speciesName: string;
   scientificName: string | null;
   treesCount: number;
+  acceptedTrees?: number;
+  hasPhotoProof?: boolean;
+  photoCount?: number;
   condition: string;
   protectionType: string;
   siteStatus: string;
@@ -42,6 +45,7 @@ interface PublicProfileData {
   streakWeeks: number;
   joinedAt: string;
   totalTrees: number;
+  unverifiedTrees?: number;
   uniqueSpecies: number;
   publicPlantings?: PublicPlantingItem[];
 }
@@ -153,8 +157,13 @@ export function PublicProfileView() {
 
         <dl className="grid grid-cols-3 gap-4 border-t border-[var(--border-color)] pt-4">
           <div>
-            <dt className="text-xs text-[var(--text-secondary)]">Public trees</dt>
+            <dt className="text-xs text-[var(--text-secondary)]">Planted (photo-verified)</dt>
             <dd className="font-serif-display text-2xl font-bold">{profile.totalTrees.toLocaleString()}</dd>
+            {((profile.unverifiedTrees ?? 0) > 0 || profile.totalTrees === 0) && (
+              <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                0 counted without planting-site photo proof
+              </p>
+            )}
           </div>
           <div>
             <dt className="text-xs text-[var(--text-secondary)]">Distinct species</dt>
@@ -170,44 +179,57 @@ export function PublicProfileView() {
       {(profile.publicPlantings?.length || 0) > 0 && (
         <div className="space-y-4">
           <h3 className="font-serif-display text-xl font-bold">Public plantings &amp; growth stages</h3>
-          {profile.publicPlantings!.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h4 className="font-serif-display text-lg font-bold">
-                    {item.speciesName} ({item.treesCount})
-                  </h4>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Planted {item.plantingDate}
-                    {item.locationName ? ` • ${item.locationName}` : ''}
-                    {item.protectionType !== 'none'
-                      ? ` • ${PROTECTION_LABELS[item.protectionType] || item.protectionType}`
-                      : ''}
-                  </p>
+          {profile.publicPlantings!.map((item) => {
+            const hasProof = item.hasPhotoProof !== false;
+            const accepted = item.acceptedTrees ?? (hasProof ? item.treesCount : 0);
+            return (
+              <div
+                key={item.id}
+                className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 space-y-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-serif-display text-lg font-bold">
+                      {item.speciesName} ({accepted} accepted)
+                    </h4>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Planted {item.plantingDate}
+                      {item.locationName ? ` • ${item.locationName}` : ''}
+                      {item.protectionType !== 'none'
+                        ? ` • ${PROTECTION_LABELS[item.protectionType] || item.protectionType}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded px-2.5 py-0.5 text-xs font-semibold ${
+                        hasProof
+                          ? 'bg-[#2E6F40]/15 text-[#2E6F40] dark:text-[#74C69D]'
+                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {hasProof ? 'Photo verified' : 'No photo proof • Shows 0 planted'}
+                    </span>
+                    <span className="rounded bg-[#2E6F40]/15 px-2.5 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+                      Current stage: {PLANT_CONDITION_LABELS[item.condition] || item.condition}
+                    </span>
+                    <a
+                      href={`/verify?tree=${encodeURIComponent(item.id)}`}
+                      className="text-xs font-semibold text-[var(--accent-secondary)] underline"
+                    >
+                      Share link
+                    </a>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-[#2E6F40]/15 px-2.5 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
-                    Current stage: {PLANT_CONDITION_LABELS[item.condition] || item.condition}
-                  </span>
-                  <a
-                    href={`/verify?tree=${encodeURIComponent(item.id)}`}
-                    className="text-xs font-semibold text-[var(--accent-secondary)] underline"
-                  >
-                    Share link
-                  </a>
-                </div>
-              </div>
 
-              <PublicStageTimeline
-                timeline={item.timeline}
-                plantingDate={item.plantingDate}
-                treesCount={item.treesCount}
-              />
-            </div>
-          ))}
+                <PublicStageTimeline
+                  timeline={item.timeline}
+                  plantingDate={item.plantingDate}
+                  treesCount={item.treesCount}
+                />
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -236,6 +258,9 @@ interface VerifiedTreeData {
   speciesName: string;
   scientificName: string | null;
   treesCount: number;
+  acceptedTrees?: number;
+  hasPhotoProof?: boolean;
+  photoCount?: number;
   condition: string;
   protectionType: string;
   siteStatus: string;
@@ -391,8 +416,15 @@ export function CertificateVerifier() {
               <dd className="font-semibold">{treeData.plantingDate}</dd>
             </div>
             <div>
-              <dt className="text-xs text-[var(--text-secondary)]">Trees at spot</dt>
-              <dd className="font-semibold">{treeData.treesCount}</dd>
+              <dt className="text-xs text-[var(--text-secondary)]">Accepted trees (photo proof)</dt>
+              <dd className="font-semibold">
+                {treeData.hasPhotoProof === false ? 0 : (treeData.acceptedTrees ?? treeData.treesCount)}
+                {treeData.hasPhotoProof === false && (
+                  <span className="ml-1.5 text-xs font-normal text-amber-700 dark:text-amber-300">
+                    (unverified — 0 counted without photo)
+                  </span>
+                )}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--text-secondary)]">Protection guard</dt>
@@ -484,6 +516,7 @@ interface CommunityFeedEvent {
   display_name: string;
   species_name: string;
   trees_count: number;
+  has_photo_proof?: boolean;
   planting_date: string;
   current_stage: string;
   stage_at_event: string;
@@ -582,8 +615,17 @@ export function LeaderboardView() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-serif-display text-lg font-bold">
-                    {ev.species_name} ({ev.trees_count})
+                    {ev.species_name} ({ev.has_photo_proof === false ? 0 : ev.trees_count} accepted)
                   </h3>
+                  <span
+                    className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                      ev.has_photo_proof === false
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        : 'bg-[#2E6F40]/15 text-[#2E6F40] dark:text-[#74C69D]'
+                    }`}
+                  >
+                    {ev.has_photo_proof === false ? 'No photo proof • Shows 0' : 'Photo verified'}
+                  </span>
                   <span className="rounded bg-[#2E6F40]/15 px-2 py-0.5 text-xs font-semibold text-[#2E6F40] dark:text-[#74C69D]">
                     {ev.event_type === 'planted' ? 'Planted: ' : 'Stage: '}
                     {PLANT_CONDITION_LABELS[ev.stage_at_event] || ev.stage_at_event}
@@ -640,29 +682,39 @@ export function LeaderboardView() {
                   <th className="p-3">#</th>
                   <th className="p-3">Planter</th>
                   <th className="p-3">Location</th>
-                  <th className="p-3">Public Trees</th>
+                  <th className="p-3">Planted (Photo-Verified)</th>
                   <th className="p-3">Species</th>
                   <th className="p-3">Streak</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-color)]">
-                {rows.map((r, i) => (
-                  <tr key={r.username}>
-                    <td className="p-3 font-semibold">{i + 1}</td>
-                    <td className="p-3">
-                      <a
-                        href={`/u?handle=${encodeURIComponent(r.username)}`}
-                        className="font-semibold text-[var(--accent-secondary)] underline"
-                      >
-                        {r.display_name}
-                      </a>
-                    </td>
-                    <td className="p-3 text-[var(--text-secondary)]">{r.location || '—'}</td>
-                    <td className="p-3 font-semibold">{Number(r.total_trees).toLocaleString()}</td>
-                    <td className="p-3">{r.unique_species}</td>
-                    <td className="p-3">{r.streak_weeks} wk</td>
-                  </tr>
-                ))}
+                {rows.map((r, i) => {
+                  const verifiedCount = Number(r.total_trees) || 0;
+                  return (
+                    <tr key={r.username}>
+                      <td className="p-3 font-semibold">{i + 1}</td>
+                      <td className="p-3">
+                        <a
+                          href={`/u?handle=${encodeURIComponent(r.username)}`}
+                          className="font-semibold text-[var(--accent-secondary)] underline"
+                        >
+                          {r.display_name}
+                        </a>
+                      </td>
+                      <td className="p-3 text-[var(--text-secondary)]">{r.location || '—'}</td>
+                      <td className="p-3 font-semibold">
+                        <span>{verifiedCount.toLocaleString()}</span>
+                        {verifiedCount === 0 && (
+                          <span className="ml-2 rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                            0 planted (no photo proof)
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3">{r.unique_species}</td>
+                      <td className="p-3">{r.streak_weeks} wk</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

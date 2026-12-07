@@ -462,8 +462,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Active Trees</p>
+              <p className="text-xs text-[var(--text-secondary)]">Planted &amp; Accepted Trees</p>
               <p className="mt-1 font-serif-display text-2xl font-bold">{(analytics?.totalTrees ?? 0).toLocaleString()}</p>
+              {(analytics?.unverifiedTrees ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                  {analytics?.unverifiedTrees} logged without proof photo (showing 0 planted)
+                </p>
+              )}
               {(analytics?.totalLostTrees ?? 0) > 0 && (
                 <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                   {analytics?.totalLostTrees} archived lost / replanted
@@ -471,8 +476,13 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
               )}
             </div>
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Planting Events</p>
+              <p className="text-xs text-[var(--text-secondary)]">Verified Plantings</p>
               <p className="mt-1 font-serif-display text-2xl font-bold">{analytics?.totalRecords ?? 0}</p>
+              {(analytics?.unverifiedRecords ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  {analytics?.unverifiedRecords} missing proof photo
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
               <p className="text-xs text-[var(--text-secondary)]">Distinct Species</p>
@@ -588,12 +598,14 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                     {plantings.map((r) => {
                       const guardKey = r.protection_type ?? 'none';
                       const siteStatusKey = r.site_status ?? 'active';
+                      const hasPhotoProof = (r.planting_photos?.length || 0) > 0;
+                      const acceptedCount = hasPhotoProof && siteStatusKey === 'active' ? r.trees_count : 0;
                       return (
                         <tr key={r.id}>
                           <td className="py-3 pr-4">
                             <div className="font-semibold">
                               {r.species?.common_name ?? r.custom_species_name ?? 'Other'}
-                              {(r.planting_photos?.length || 0) > 0 && (
+                              {hasPhotoProof && (
                                 <button
                                   type="button"
                                   onClick={() => setCheckInRecord(r)}
@@ -604,6 +616,15 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                               )}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                              {hasPhotoProof ? (
+                                <span className="rounded bg-[#2E6F40]/15 px-1.5 py-0.5 font-semibold text-[#2E6F40] dark:text-[#74C69D]">
+                                  Accepted (Photo proof)
+                                </span>
+                              ) : (
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
+                                  No photo proof • Shows 0 planted
+                                </span>
+                              )}
                               {guardKey !== 'none' && (
                                 <span className="rounded bg-[#2E6F40]/15 px-1.5 py-0.5 font-medium text-[#2E6F40] dark:text-[#74C69D]">
                                   {PROTECTION_LABELS[guardKey] || guardKey}
@@ -621,13 +642,33 @@ export function AppWorkspace({ initialTab = 'dashboard' }: { initialTab?: Worksp
                               )}
                             </div>
                           </td>
-                          <td className="py-3 pr-4">{r.trees_count}</td>
+                          <td className="py-3 pr-4">
+                            <span className="font-semibold">{acceptedCount}</span>
+                            {!hasPhotoProof && (
+                              <span className="block text-[11px] text-amber-700 dark:text-amber-300">
+                                {r.trees_count} logged without photo
+                              </span>
+                            )}
+                          </td>
                           <td className="py-3 pr-4 capitalize">{r.condition.replace('_', ' ')}</td>
                           <td className="py-3 pr-4 text-[var(--text-secondary)]">
                             {r.location_name || `${r.latitude.toFixed(2)}, ${r.longitude.toFixed(2)}`}
                           </td>
                           <td className="py-3 pr-4 text-xs text-[var(--text-secondary)]">{r.planting_date}</td>
                           <td className="py-3 text-right space-x-2 whitespace-nowrap">
+                            {!hasPhotoProof && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplantSource(null);
+                                  setEditingRecord(r);
+                                  setShowPlantForm(true);
+                                }}
+                                className="text-xs font-semibold text-amber-700 dark:text-amber-300 hover:underline"
+                              >
+                                Add proof photo
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => setCheckInRecord(r)}

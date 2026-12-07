@@ -179,7 +179,7 @@ export function GrowthCheckInsModal({
 
       if (insErr) throw insErr;
 
-      if (photo && created && plan !== 'free') {
+      if (photo && created) {
         const cleanImg = await sanitizeImageForUpload(photo);
         const path = `${userId}/${record.id}/${crypto.randomUUID()}.${cleanImg.ext}`;
         const { error: upErr } = await supabase.storage
@@ -408,15 +408,12 @@ export function GrowthCheckInsModal({
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                disabled={plan === 'free'}
                 onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-                className="block w-full text-xs text-[var(--text-secondary)] disabled:opacity-50"
+                className="block w-full text-xs text-[var(--text-secondary)]"
               />
-              {plan === 'free' && (
-                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                  Photo uploads require Pro or Team.
-                </p>
-              )}
+              <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                Proof photo ({plan === 'team' ? 'up to 10' : plan === 'pro' ? 'up to 5' : '1'} per planting). Uploading a photo verifies this planting site.
+              </p>
             </div>
           </div>
           {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}

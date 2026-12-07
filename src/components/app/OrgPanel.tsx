@@ -31,6 +31,8 @@ interface ChallengeItem {
 interface OrgAnalytics {
   totalTrees: number;
   totalRecords: number;
+  unverifiedTrees?: number;
+  unverifiedRecords?: number;
   uniqueSpecies: number;
   memberCount: number;
   estimatedAnnualCo2KgLow: number;
@@ -282,12 +284,22 @@ export function OrgPanel({ userId, plan }: { userId: string; plan: PlanTier }) {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-4">
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Team Trees</p>
+              <p className="text-xs text-[var(--text-secondary)]">Team Trees (Photo-Verified)</p>
               <p className="mt-1 font-serif-display text-2xl font-bold">{analytics.totalTrees.toLocaleString()}</p>
+              {(analytics.unverifiedTrees ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  {analytics.unverifiedTrees} logged without proof photo (showing 0 planted)
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Planting Events</p>
+              <p className="text-xs text-[var(--text-secondary)]">Verified Events</p>
               <p className="mt-1 font-serif-display text-2xl font-bold">{analytics.totalRecords}</p>
+              {(analytics.unverifiedRecords ?? 0) > 0 && (
+                <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  {analytics.unverifiedRecords} missing proof photo
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4">
               <p className="text-xs text-[var(--text-secondary)]">Species</p>

@@ -5,6 +5,8 @@ import { LOSS_CAUSE_LABELS, PROTECTION_LABELS } from '@/lib/validation/schemas';
 export interface UserAnalyticsData {
   totalTrees: number;
   totalRecords: number;
+  unverifiedTrees?: number;
+  unverifiedRecords?: number;
   totalLostTrees?: number;
   replantedSpots?: number;
   uniqueSpecies: number;

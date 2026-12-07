@@ -90,6 +90,17 @@ export function PlantingFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPlantingGuide, setShowPlantingGuide] = useState(!editingRecord);
+  const [selectedPreviewUrl, setSelectedPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setSelectedPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setSelectedPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   useEffect(() => {
     if (!editingRecord?.id) return;
@@ -204,7 +215,7 @@ export function PlantingFormModal({
           replantedFromId: parsed.data.replantedFromId ?? null,
           queuedAt: new Date().toISOString()
         });
-        onSaved('Saved offline. It will sync to Treequill when your connection returns.');
+        onSaved('Saved offline as pending (counts as 0 planted until synced and a planting site proof photo is added).');
         return;
       }
 
@@ -300,13 +311,16 @@ export function PlantingFormModal({
         }
       }
 
-      onSaved(
-        (editingRecord
-          ? 'Planting record updated.'
-          : isReplant
-            ? 'Replacement planting saved at the same spot.'
-            : 'Planting record saved.') + reminderNote
-      );
+      const hasPhotoProof = Boolean(selectedFile) || existingPhotos.length > 0;
+      const baseMsg = editingRecord
+        ? 'Planting record updated.'
+        : isReplant
+          ? 'Replacement planting saved at the same spot.'
+          : 'Planting record saved.';
+      const proofMsg = hasPhotoProof
+        ? ' Photo proof verified — trees accepted and counted.'
+        : ' Saved without photo proof (showing 0 planted until you upload a site photo).';
+      onSaved(baseMsg + proofMsg + reminderNote);
     } catch (err) {
       setError(toSafeErrorMessage(err));
     } finally {
@@ -622,10 +636,29 @@ export function PlantingFormModal({
             />
           </div>
 
-          <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3 space-y-2.5">
+          <div className="rounded-lg border border-[#2E6F40]/40 bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="p-photo" className="block text-sm font-semibold text-[var(--text-primary)]">
+                Planting site proof photo (where you planted the tree)
+              </label>
+              <span
+                className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                  selectedFile || existingPhotos.length > 0
+                    ? 'bg-[#2E6F40]/15 text-[#2E6F40] dark:text-[#74C69D]'
+                    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                }`}
+              >
+                {selectedFile || existingPhotos.length > 0
+                  ? 'Proof attached — trees accepted'
+                  : 'No photo yet — counts as 0 planted'}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Trees are accepted and counted only after a planting-site photo is uploaded (your {plan.toUpperCase()} plan allows up to {plan === 'team' ? 10 : plan === 'pro' ? 5 : 1} photo{plan === 'free' ? '' : 's'} per planting). EXIF GPS metadata is stripped automatically before upload.
+            </p>
             {existingPhotos.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold">Saved photos ({existingPhotos.length})</p>
+                <p className="text-xs font-semibold">Saved proof photos ({existingPhotos.length})</p>
                 <PhotoThumbnails
                   photos={existingPhotos}
                   urlsByPath={photoUrls}
@@ -634,22 +667,23 @@ export function PlantingFormModal({
                 />
               </div>
             )}
-            <label htmlFor="p-photo" className="block text-sm font-medium mb-1">
-              Add planting photo {plan === 'free' ? '(Pro or Team plan)' : '(JPEG/PNG/WebP, max 5 MB)'}
-            </label>
+            {selectedPreviewUrl && (
+              <div className="flex items-center gap-3 rounded-md border border-[#2E6F40]/30 bg-[var(--bg-page)] p-2">
+                <img
+                  src={selectedPreviewUrl}
+                  alt="Selected planting proof preview"
+                  className="h-14 w-20 rounded object-cover"
+                />
+                <span className="text-xs text-[var(--text-secondary)] truncate">{selectedFile?.name}</span>
+              </div>
+            )}
             <input
               id="p-photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              disabled={plan === 'free'}
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="block w-full text-xs text-[var(--text-secondary)] disabled:opacity-50"
+              className="block w-full text-xs text-[var(--text-secondary)]"
             />
-            {plan === 'free' && (
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Free plan stores planting records without photos. Upgrade to Pro to attach field photos (EXIF GPS is stripped automatically for privacy).
-              </p>
-            )}
           </div>
 
           <label className="flex items-center gap-2 text-sm">

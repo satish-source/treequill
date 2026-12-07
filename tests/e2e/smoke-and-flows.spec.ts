@@ -96,10 +96,11 @@ test.describe('Treequill public pages, SEO routes, and auth smoke tests', () => 
       await page.click('button:has-text("Save planting")');
       await expect(page.locator('[role="alert"]')).toContainText('25');
 
-      // Log 5 trees within Free limit
+      // Log 5 trees within Free limit (without proof photo -> counts as 0 planted until photo proof uploaded)
       await page.fill('#p-count', '5');
       await page.click('button:has-text("Save planting")');
       await expect(page.locator('td:has-text("Test Neem")')).toBeVisible();
+      await expect(page.locator('text=No photo proof • Shows 0 planted')).toBeVisible();
 
       // Simulate webhook plan upgrade -> Pro
       await admin.from('subscriptions').update({ plan: 'pro', status: 'active' }).eq('user_id', created.user!.id);
