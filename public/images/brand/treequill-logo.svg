@@ -1,7 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none" role="img" aria-label="Treequill emblem">
-  <rect width="40" height="40" rx="10" fill="#163020" />
-  <!-- Combined botanical leaf and quill nib silhouette -->
-  <path d="M29 9C20.5 9.5 14 15.2 12.2 23.2C11.6 25.9 10.2 28.4 8.5 30.5L10.3 32C12.2 29.8 13.7 27.4 14.5 24.7C20.8 25.6 27.6 20.5 29 9Z" fill="#74C69D" />
-  <path d="M13.5 25.5C17.2 21.5 21.8 16.8 26.8 11.8" stroke="#163020" stroke-width="1.8" stroke-linecap="round" />
-  <circle cx="19.5" cy="18.8" r="1.4" fill="#163020" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Treequill emblem">
+  <defs>
+    <linearGradient id="tq-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E422C" />
+      <stop offset="100%" stop-color="#0D1F14" />
+    </linearGradient>
+    <linearGradient id="tq-leaf-left" x1="18" y1="9" x2="32" y2="51" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7F0D6" />
+      <stop offset="52%" stop-color="#74C69D" />
+      <stop offset="100%" stop-color="#52B788" />
+    </linearGradient>
+    <linearGradient id="tq-leaf-right" x1="46" y1="9" x2="32" y2="51" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#95D5B2" />
+      <stop offset="56%" stop-color="#52B788" />
+      <stop offset="100%" stop-color="#3C8D68" />
+    </linearGradient>
+  </defs>
+
+  <!-- Deep forest rounded badge -->
+  <rect width="64" height="64" rx="16" fill="url(#tq-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#74C69D" stroke-opacity="0.24" stroke-width="1" />
+
+  <!-- Subtle sunlit halo behind crown -->
+  <circle cx="32" cy="27" r="19" fill="#52B788" fill-opacity="0.10" />
+
+  <!-- Left & right leaf-canopy / feather facets tapering into crisp quill nib -->
+  <path
+    d="M32 9C20.5 14.5 15.8 24.2 18.8 33.4C20.9 39.8 25.8 42.4 28.4 45.8L32 51.5V9Z"
+    fill="url(#tq-leaf-left)"
+  />
+  <path
+    d="M32 9C43.5 14.5 48.2 24.2 45.2 33.4C43.1 39.8 38.2 42.4 35.6 45.8L32 51.5V9Z"
+    fill="url(#tq-leaf-right)"
+  />
+
+  <!-- Continuous central trunk / nib slit -->
+  <path
+    d="M32 51.5V16.5"
+    stroke="#0F2417"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Curved lower & upper tree branches / feather veins -->
+  <path
+    d="M32 37.5C27.8 35.6 24.6 32.6 22.8 28.8M32 37.5C36.2 35.6 39.4 32.6 41.2 28.8"
+    stroke="#0F2417"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M32 26.8C28.8 25.3 26.5 23 25.2 20.2M32 26.8C35.2 25.3 37.5 23 38.8 20.2"
+    stroke="#0F2417"
+    stroke-width="1.9"
+    stroke-linecap="round"
+  />
+
+  <!-- Quill nib eye / living seed heart -->
+  <circle cx="32" cy="31" r="2.8" fill="#0F2417" />
+  <circle cx="32" cy="31" r="1.2" fill="#E9C46A" />
+
+  <!-- Ground horizon curve beneath quill point -->
+  <path
+    d="M21 55.2C28 52.8 36 52.8 43 55.2"
+    stroke="#74C69D"
+    stroke-opacity="0.78"
+    stroke-width="1.8"
+    stroke-linecap="round"
+  />
 </svg>

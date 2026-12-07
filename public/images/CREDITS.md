@@ -5,9 +5,12 @@ Do **not** hotlink external URLs or use images from search results with unclear 
 
 | Local File | Type | Dimensions | Author / Creator | Source URL | License | Notes |
 |---|---|---|---|---|---|---|
-| `/images/brand/treequill-logo.svg` | Original SVG | 40x40 (vector) | Treequill project | Original work | Project proprietary / MIT | Wordmark emblem (combined leaf & quill nib) |
-| `/images/brand/favicon.svg` | Original SVG | 32x32 (vector) | Treequill project | Original work | Project proprietary / MIT | Browser tab icon |
-| `/images/brand/og-default.png` | Original raster | 1200x630 | Treequill project | Generated locally via Sharp | Project proprietary | Default Open Graph / social share card |
+| `/images/brand/treequill-logo.svg` | Original SVG | 64x64 (vector) | Treequill project | Original work | Project proprietary / MIT | Wordmark emblem combining faceted leaf canopy, branches, golden seed breather eye, and quill nib |
+| `/images/brand/favicon.svg` | Original SVG | 32x32 (vector) | Treequill project | Original work | Project proprietary / MIT | Simplified crisp browser tab icon derived from the Treequill emblem |
+| `/images/brand/og-default.png` | Original raster | 1200x630 | Treequill project | Generated locally via Sharp | Project proprietary | Default Open Graph / social share card featuring Treequill emblem and `treequill.pages.dev` |
+| `/images/icons/icon-192.png` | Original raster | 192x192 | Treequill project | Generated locally via Sharp | Project proprietary | PWA home screen icon generated from `treequill-logo.svg` |
+| `/images/icons/icon-512.png` | Original raster | 512x512 | Treequill project | Generated locally via Sharp | Project proprietary | PWA splash/install icon generated from `treequill-logo.svg` |
+| `/images/icons/icon-maskable-512.png` | Original raster | 512x512 | Treequill project | Generated locally via Sharp | Project proprietary | Adaptive maskable PWA icon with safe-zone padding generated from `treequill-logo.svg` |
 | `/images/placeholders/hero-planting.webp` | Placeholder slot | 1200x800 | Treequill project | Generated SVG-to-WebP slot | Project proprietary | Legacy placeholder slot (superseded by `/images/original/hero-planting.webp`) |
 | `/images/original/hero-planting.webp` | AI-generated photo (WebP) | 1200x800 | Generated for Treequill | Local project asset | Project proprietary | Homepage hero photograph showing tree planting with wooden stake and bamboo guard |
 | `/images/original/growth-stage-day1.webp` | AI-generated photo (WebP) | 900x600 | Generated for Treequill | Local project asset | Project proprietary | 5-year example growth timeline: Day 1 newly planted sapling |

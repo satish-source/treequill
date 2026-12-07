@@ -6,7 +6,7 @@ interface Props {
   size?: number;
 }
 
-const { showWordmark = true, size = 32 } = Astro.props;
+const { showWordmark = true, size = 36 } = Astro.props;
 ---
 
 <span class="inline-flex items-center gap-2.5 select-none">
@@ -15,7 +15,7 @@ const { showWordmark = true, size = 32 } = Astro.props;
     alt=""
     width={size}
     height={size}
-    class="shrink-0 rounded-lg"
+    class="shrink-0 rounded-xl shadow-sm"
     aria-hidden="true"
   />
   {showWordmark && (
