@@ -161,13 +161,23 @@ const supabaseUrl =
 const supabaseAnonKey =
   (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_SUPABASE_ANON_KEY) || '';
 
+export function isValidSupabaseConfig(url: string, anonKey: string): boolean {
+  const cleanUrl = url.trim().toLowerCase();
+  const cleanKey = anonKey.trim().toLowerCase();
+  if (!cleanUrl || !cleanKey) return false;
+  if (
+    cleanUrl.includes('your-project-ref') ||
+    cleanUrl.includes('example.supabase.co') ||
+    cleanKey.includes('replace-with') ||
+    cleanKey.includes('example-anon-key')
+  ) {
+    return false;
+  }
+  return cleanUrl.startsWith('https://') || cleanUrl.startsWith('http://');
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    supabaseUrl &&
-      supabaseAnonKey &&
-      !supabaseUrl.includes('your-project-ref') &&
-      !supabaseAnonKey.includes('replace-with')
-  );
+  return isValidSupabaseConfig(supabaseUrl, supabaseAnonKey);
 }
 
 let cachedClient: SupabaseClient | null = null;

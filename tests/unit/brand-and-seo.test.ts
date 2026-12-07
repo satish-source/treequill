@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { siteConfig } from '@/config/site';
+import { isValidSupabaseConfig } from '@/lib/supabase';
 import {
   buildCanonicalUrl,
   formatPageTitle,
@@ -43,5 +44,12 @@ describe('Treequill brand config & SEO helpers', () => {
     expect(site.name).toBe('Treequill');
     expect('aggregateRating' in app).toBe(false);
     expect(app.offers).toHaveLength(3);
+  });
+
+  it('rejects CI and template placeholder Supabase credentials', () => {
+    expect(isValidSupabaseConfig('https://example.supabase.co', 'example-anon-key')).toBe(false);
+    expect(isValidSupabaseConfig('https://your-project-ref.supabase.co', 'replace-with-key')).toBe(false);
+    expect(isValidSupabaseConfig('', 'some-key')).toBe(false);
+    expect(isValidSupabaseConfig('https://myproj.supabase.co', 'sb_publishable_12345')).toBe(true);
   });
 });
