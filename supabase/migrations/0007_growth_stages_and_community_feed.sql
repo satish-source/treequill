@@ -202,6 +202,7 @@ $$;
 -- 4. Public Community Growth Feed (strictly opt-in profiles + public trees,
 --    no raw GPS coordinates or private emails exposed)
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.get_community_growth_feed(integer, integer);
 CREATE OR REPLACE FUNCTION public.get_community_growth_feed(
   p_limit integer DEFAULT 20,
   p_offset integer DEFAULT 0

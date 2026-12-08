@@ -793,7 +793,7 @@ AS $$
     'byLossCause', COALESCE((
       SELECT jsonb_agg(
         jsonb_build_object('cause', cause, 'incidents', incident_count, 'treesAffected', trees_affected)
-        ORDER BY incidents DESC, trees_affected DESC
+        ORDER BY incident_count DESC, trees_affected DESC
       )
       FROM (
         SELECT
@@ -1177,6 +1177,7 @@ $$;
 -- 4. Public Community Growth Feed (strictly opt-in profiles + public trees,
 --    no raw GPS coordinates or private emails exposed)
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.get_community_growth_feed(integer, integer);
 CREATE OR REPLACE FUNCTION public.get_community_growth_feed(
   p_limit integer DEFAULT 20,
   p_offset integer DEFAULT 0
@@ -1532,7 +1533,7 @@ AS $$
     'byLossCause', COALESCE((
       SELECT jsonb_agg(
         jsonb_build_object('cause', cause, 'incidents', incident_count, 'treesAffected', trees_affected)
-        ORDER BY incidents DESC, trees_affected DESC
+        ORDER BY incident_count DESC, trees_affected DESC
       )
       FROM (
         SELECT

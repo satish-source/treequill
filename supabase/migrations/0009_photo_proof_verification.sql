@@ -174,7 +174,7 @@ AS $$
     'byLossCause', COALESCE((
       SELECT jsonb_agg(
         jsonb_build_object('cause', cause, 'incidents', incident_count, 'treesAffected', trees_affected)
-        ORDER BY incidents DESC, trees_affected DESC
+        ORDER BY incident_count DESC, trees_affected DESC
       )
       FROM (
         SELECT
