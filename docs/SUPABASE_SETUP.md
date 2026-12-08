@@ -42,8 +42,15 @@ This guide covers setting up **Supabase** (your database, login system, and phot
 3. Click **New query**, paste all of `supabase/migrations/0002_rls_and_limits.sql`, and click **Run**.
    - This turns on Row Level Security on every table, sets up the 25-tree Free limit trigger, and creates the `planting-photos`, `org-logos`, and `sponsor-proofs` storage buckets.
 4. Click **New query**, paste `supabase/migrations/0003_reminders_cron.sql`, and click **Run**. *(Leave the `cron.schedule` lines commented out until Phase 2 when we deploy Edge Functions.)*
-5. Click **New query**, paste `supabase/seed.sql`, and click **Run** to insert the 30 global & regional tree species and milestone badges.
-6. Verify in Supabase left sidebar → **Table Editor**: you should see `species` with **30** rows and `badges` with **5** rows.
+5. Run the remaining migrations in numerical order (`0004_community_org_admin_rpcs.sql` through `0009_photo_proof_verification.sql`), each in a **New query**:
+   - `0004_community_org_admin_rpcs.sql`
+   - `0005_org_profile_visibility.sql`
+   - `0006_protection_incidents_and_replant.sql`
+   - `0007_growth_stages_and_community_feed.sql`
+   - `0008_one_year_free_pro_launch.sql` (grants your account and launch-year signups the 1-year Pro pass)
+   - `0009_photo_proof_verification.sql` (enables Free-plan proof photo uploads and verified planting counts)
+6. Click **New query**, paste `supabase/seed.sql`, and click **Run** to insert the 30 global & regional tree species and milestone badges.
+7. Verify in Supabase left sidebar → **Table Editor**: you should see `species` with **30** rows and `badges` with **5** rows.
 
 ---
 

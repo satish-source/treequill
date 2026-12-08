@@ -1,4 +1,5 @@
 -- Allow organization members to read display names/usernames of teammates in the same org
+DROP POLICY IF EXISTS profiles_select_org_teammates ON public.profiles;
 CREATE POLICY profiles_select_org_teammates ON public.profiles
   FOR SELECT USING (
     EXISTS (

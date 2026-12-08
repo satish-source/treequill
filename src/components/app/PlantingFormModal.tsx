@@ -88,6 +88,8 @@ export function PlantingFormModal({
   );
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const [savedRecordId, setSavedRecordId] = useState<string | null>(editingRecord?.id ?? null);
+  const [reminderCreated, setReminderCreated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPlantingGuide, setShowPlantingGuide] = useState(!editingRecord);
@@ -185,7 +187,7 @@ export function PlantingFormModal({
     setSaving(true);
     try {
       // Offline PWA fallback for new records
-      if (!navigator.onLine && !editingRecord) {
+      if (!navigator.onLine && !editingRecord && !savedRecordId) {
         const clientMutationId = crypto.randomUUID();
         await enqueueOfflinePlanting({
           clientMutationId,
@@ -209,6 +211,9 @@ export function PlantingFormModal({
         return;
       }
 
+      // Validate and compress the photo locally before writing any rows to Postgres.
+      const cleanImg = selectedFile ? await sanitizeImageForUpload(selectedFile) : null;
+
       const supabase = getSupabaseClient();
       const payload = {
         species_id: parsed.data.speciesId ?? null,
@@ -225,12 +230,13 @@ export function PlantingFormModal({
         is_public: parsed.data.isPublic
       };
 
-      let savedId = editingRecord?.id;
-      if (editingRecord) {
+      let savedId: string | undefined = editingRecord?.id ?? savedRecordId ?? undefined;
+      let newlyInsertedId: string | null = null;
+      if (savedId) {
         const { error: updErr } = await supabase
           .from('plantings')
           .update(payload)
-          .eq('id', editingRecord.id);
+          .eq('id', savedId);
         if (updErr) throw updErr;
       } else if (isReplant && replantFromRecord) {
         const { data: replantedId, error: repErr } = await supabase.rpc('replant_planting', {
@@ -252,6 +258,7 @@ export function PlantingFormModal({
         });
         if (repErr) throw repErr;
         savedId = String(replantedId);
+        setSavedRecordId(savedId);
       } else {
         const { data: inserted, error: insErr } = await supabase
           .from('plantings')
@@ -264,15 +271,24 @@ export function PlantingFormModal({
           .single();
         if (insErr) throw insErr;
         savedId = inserted.id;
+        newlyInsertedId = inserted.id;
       }
 
-      if (selectedFile && savedId) {
-        const cleanImg = await sanitizeImageForUpload(selectedFile);
+      if (cleanImg && savedId) {
         const path = `${userId}/${savedId}/${crypto.randomUUID()}.${cleanImg.ext}`;
         const { error: uploadErr } = await supabase.storage
           .from('planting-photos')
           .upload(path, cleanImg.blob, { contentType: cleanImg.mimeType, upsert: false });
-        if (uploadErr) throw uploadErr;
+        if (uploadErr) {
+          if (newlyInsertedId) {
+            const { error: rollbackErr } = await supabase
+              .from('plantings')
+              .delete()
+              .eq('id', newlyInsertedId);
+            if (rollbackErr) setSavedRecordId(newlyInsertedId);
+          }
+          throw uploadErr;
+        }
 
         const { error: photoMetaErr } = await supabase.from('planting_photos').insert({
           planting_id: savedId,
@@ -280,11 +296,21 @@ export function PlantingFormModal({
           mime_type: cleanImg.mimeType,
           size_bytes: cleanImg.blob.size
         });
-        if (photoMetaErr) throw photoMetaErr;
+        if (photoMetaErr) {
+          await supabase.storage.from('planting-photos').remove([path]).catch(() => {});
+          if (newlyInsertedId) {
+            const { error: rollbackErr } = await supabase
+              .from('plantings')
+              .delete()
+              .eq('id', newlyInsertedId);
+            if (rollbackErr) setSavedRecordId(newlyInsertedId);
+          }
+          throw photoMetaErr;
+        }
       }
 
       let reminderNote = '';
-      if (!editingRecord && scheduleReminder && savedId) {
+      if (!editingRecord && !reminderCreated && scheduleReminder && savedId) {
         const speciesMatch = speciesList.find((s) => s.id === parsed.data.speciesId);
         const label = speciesMatch?.common_name || parsed.data.customSpeciesName || 'your tree';
         const nextDue = new Date(Date.now() + reminderDays * 86400000).toISOString();
@@ -298,6 +324,8 @@ export function PlantingFormModal({
         });
         if (remErr) {
           reminderNote = ' (Auto-reminder skipped: Free 3-reminder limit reached.)';
+        } else {
+          setReminderCreated(true);
         }
       }
 

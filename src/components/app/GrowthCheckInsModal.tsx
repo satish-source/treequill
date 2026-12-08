@@ -162,6 +162,8 @@ export function GrowthCheckInsModal({
 
     setSubmitting(true);
     try {
+      const cleanImg = photo ? await sanitizeImageForUpload(photo) : null;
+
       const supabase = getSupabaseClient();
       const { data: created, error: insErr } = await supabase
         .from('growth_checkins')
@@ -180,21 +182,28 @@ export function GrowthCheckInsModal({
 
       if (insErr) throw insErr;
 
-      if (photo && created) {
-        const cleanImg = await sanitizeImageForUpload(photo);
+      if (cleanImg && created) {
         const path = `${userId}/${record.id}/${crypto.randomUUID()}.${cleanImg.ext}`;
         const { error: upErr } = await supabase.storage
           .from('planting-photos')
           .upload(path, cleanImg.blob, { contentType: cleanImg.mimeType });
-        if (upErr) throw upErr;
+        if (upErr) {
+          await supabase.from('growth_checkins').delete().eq('id', created.id);
+          throw upErr;
+        }
 
-        await supabase.from('planting_photos').insert({
+        const { error: photoMetaErr } = await supabase.from('planting_photos').insert({
           planting_id: record.id,
           checkin_id: created.id,
           storage_path: path,
           mime_type: cleanImg.mimeType,
           size_bytes: cleanImg.blob.size
         });
+        if (photoMetaErr) {
+          await supabase.storage.from('planting-photos').remove([path]).catch(() => {});
+          await supabase.from('growth_checkins').delete().eq('id', created.id);
+          throw photoMetaErr;
+        }
       }
 
       if (canArchiveLostSpot && archiveLostSpot) {

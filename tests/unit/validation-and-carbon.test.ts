@@ -8,7 +8,7 @@ import {
 } from '@/lib/validation/schemas';
 import { estimateAnnualCo2Range } from '@/lib/carbon';
 import { buildPlantingsCsv } from '@/lib/csv';
-import { toSafeErrorMessage } from '@/lib/errors';
+import { toSafeErrorMessage, UserFacingError } from '@/lib/errors';
 import { generateTreeTagPdfBytes } from '@/lib/pdf';
 import { getEffectivePlan } from '@/lib/supabase';
 import { validateImageFile } from '@/lib/image-upload';
@@ -271,6 +271,8 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
 
   it('validates camera & gallery image files cleanly before compression', () => {
     const okCameraJpeg = new File([new Uint8Array(1024)], 'camera.jpg', { type: 'image/jpeg' });
+    const phoneNoMime = new File([new Uint8Array(512)], 'IMG_20261208.jpg', { type: '' });
+    const emptyFile = new File([], 'empty.jpg', { type: 'image/jpeg' });
     const bigCameraJpeg = new File([new Uint8Array(1)], 'big.jpg', { type: 'image/jpeg' });
     Object.defineProperty(bigCameraJpeg, 'size', { value: 12 * 1024 * 1024 });
     const hugeFile = new File([new Uint8Array(1)], 'huge.jpg', { type: 'image/jpeg' });
@@ -278,8 +280,34 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
     const badMime = new File([new Uint8Array(16)], 'doc.pdf', { type: 'application/pdf' });
 
     expect(validateImageFile(okCameraJpeg)).toBeNull();
+    expect(validateImageFile(phoneNoMime)).toBeNull();
+    expect(validateImageFile(emptyFile)).toContain('empty');
     expect(validateImageFile(bigCameraJpeg)).toBeNull();
     expect(validateImageFile(hugeFile)).toContain('20 MB');
     expect(validateImageFile(badMime)).toContain('allowed');
+  });
+
+  it('surfaces actionable safe errors for missing migrations, storage blocks, and user-facing photo errors', () => {
+    const missingCol = toSafeErrorMessage({
+      code: 'PGRST204',
+      message: "Could not find the 'protection_type' column of 'plantings' in the schema cache"
+    });
+    expect(missingCol).toContain('SQL migrations (0006–0009)');
+    expect(missingCol).not.toContain('protection_type');
+
+    const storageUnauthorized = toSafeErrorMessage({
+      statusCode: '403',
+      error: 'Unauthorized',
+      message: 'new row violates row-level security policy'
+    });
+    expect(storageUnauthorized).toContain('0009_photo_proof_verification.sql');
+
+    const bucketMissing = toSafeErrorMessage({ message: 'Bucket not found' });
+    expect(bucketMissing).toContain('0002_rls_and_limits.sql');
+
+    const decodeErr = toSafeErrorMessage(
+      new UserFacingError('Could not decode this photo format in your browser.')
+    );
+    expect(decodeErr).toContain('Could not decode');
   });
 });
