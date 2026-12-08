@@ -15,22 +15,41 @@ export function toSafeErrorMessage(error: unknown): string {
   }
 
   const errObj = error && typeof error === 'object' ? (error as Record<string, unknown>) : null;
+  const orig =
+    errObj && 'originalError' in errObj && errObj.originalError && typeof errObj.originalError === 'object'
+      ? (errObj.originalError as Record<string, unknown>)
+      : null;
   const msg =
     typeof error === 'string'
       ? error
       : errObj && 'message' in errObj && errObj.message
         ? String(errObj.message)
+        : orig && 'message' in orig && orig.message
+          ? String(orig.message)
+          : '';
+  const altError =
+    errObj && 'error' in errObj && errObj.error
+      ? String(errObj.error)
+      : orig && 'statusText' in orig && orig.statusText
+        ? String(orig.statusText)
         : '';
-  const altError = errObj && 'error' in errObj && errObj.error ? String(errObj.error) : '';
   const details = errObj && 'details' in errObj && errObj.details ? String(errObj.details) : '';
-  const code = errObj && 'code' in errObj && errObj.code ? String(errObj.code) : '';
+  const errName = errObj && 'name' in errObj && errObj.name ? String(errObj.name) : '';
+  const code =
+    errObj && 'code' in errObj && errObj.code
+      ? String(errObj.code)
+      : orig && 'code' in orig && orig.code
+        ? String(orig.code)
+        : '';
   const statusCode =
     errObj && ('statusCode' in errObj || 'status' in errObj)
       ? String(errObj.statusCode ?? errObj.status ?? '')
-      : '';
+      : orig && ('statusCode' in orig || 'status' in orig)
+        ? String(orig.statusCode ?? orig.status ?? '')
+        : '';
 
   const raw = [msg, altError, details].filter(Boolean).join(' ');
-  const combined = [raw, code, statusCode].filter(Boolean).join(' ');
+  const combined = [raw, code, statusCode, errName].filter(Boolean).join(' ');
   const lower = combined.toLowerCase();
 
   if (!combined) return 'Something went wrong. Please try again.';
@@ -131,6 +150,17 @@ export function toSafeErrorMessage(error: unknown): string {
   if (/failed to fetch|networkerror|load failed|network request failed|timed out|err_internet_disconnected/i.test(raw)) {
     return 'Network error while reaching the server. Check your internet connection and try again.';
   }
+  if (
+    errName === 'NotReadableError' ||
+    errName === 'SecurityError' ||
+    lower.includes('indexeddb') ||
+    lower.includes('idb')
+  ) {
+    return 'Could not read the selected photo or offline storage in this mobile browser. Try "Take photo with camera" or use a normal browser tab.';
+  }
 
-  return 'Unable to complete the request right now. Please check your input and try again.';
+  const safeRef = [code, statusCode].find((token) => /^(PGRST\d+|[0-9]{3}|[0-9A-Z]{5})$/.test(token));
+  return safeRef
+    ? `Unable to complete the request right now. Please check your input and try again. (Ref: ${safeRef})`
+    : 'Unable to complete the request right now. Please check your input and try again.';
 }

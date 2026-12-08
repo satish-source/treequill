@@ -189,6 +189,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_award_badges_after_planting ON public.plantings;
 CREATE TRIGGER trg_award_badges_after_planting
   AFTER INSERT OR UPDATE ON public.plantings
   FOR EACH ROW EXECUTE FUNCTION public.award_badges_and_streak();

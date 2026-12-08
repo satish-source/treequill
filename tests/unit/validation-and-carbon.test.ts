@@ -309,5 +309,17 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
       new UserFacingError('Could not decode this photo format in your browser.')
     );
     expect(decodeErr).toContain('Could not decode');
+
+    const mobileFileErr = toSafeErrorMessage({
+      name: 'NotReadableError',
+      message: 'The requested file could not be read'
+    });
+    expect(mobileFileErr).toContain('mobile browser');
+
+    const safeRef = toSafeErrorMessage({
+      code: '54000',
+      message: 'internal limit reached'
+    });
+    expect(safeRef).toContain('(Ref: 54000)');
   });
 });
