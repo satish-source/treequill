@@ -2,6 +2,8 @@
 
 **Tagline:** Record every tree you plant and follow how it grows.
 
+**Live Website:** [https://treequill.pages.dev](https://treequill.pages.dev)
+
 Treequill is a statically generated web application (**Astro + React TypeScript islands + locally built Tailwind CSS**) backed exclusively by **Supabase** (Auth, PostgreSQL with Row Level Security, Storage, and Edge Functions) and hosted free on **Cloudflare Pages** or **Netlify** with zero self-managed servers.
 
 ---
