@@ -96,15 +96,17 @@ class SupabaseClient(
                 .build()
         }.getOrNull()
 
-        Dns { hostname ->
-            val resolved = listOfNotNull(cloudflareDoh, googleDoh, Dns.SYSTEM)
-                .firstNotNullOfOrNull { resolver ->
-                    runCatching { resolver.lookup(hostname) }
-                        .getOrNull()
-                        ?.takeIf { it.isNotEmpty() }
-                }
-                ?: throw UnknownHostException("Unable to resolve $hostname")
-            resolved.sortedBy { if (it is Inet4Address) 0 else 1 }
+        object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val resolved = listOfNotNull(cloudflareDoh, googleDoh, Dns.SYSTEM)
+                    .firstNotNullOfOrNull { resolver ->
+                        runCatching { resolver.lookup(hostname) }
+                            .getOrNull()
+                            ?.takeIf { it.isNotEmpty() }
+                    }
+                    ?: throw UnknownHostException("Unable to resolve $hostname")
+                return resolved.sortedBy { if (it is Inet4Address) 0 else 1 }
+            }
         }
     }
 
