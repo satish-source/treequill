@@ -10,6 +10,7 @@ import { estimateAnnualCo2Range } from '@/lib/carbon';
 import { buildPlantingsCsv } from '@/lib/csv';
 import { toSafeErrorMessage, UserFacingError } from '@/lib/errors';
 import { generateTreeTagPdfBytes } from '@/lib/pdf';
+import { buildRazorpayCheckoutUrl, buildStripeCheckoutUrl } from '@/lib/billing';
 import { getEffectivePlan } from '@/lib/supabase';
 import { validateImageFile } from '@/lib/image-upload';
 import { SPECIES_GUIDES } from '@/data/species-guides';
@@ -321,5 +322,28 @@ describe('Validation, carbon math, CSV, and species catalog', () => {
       message: 'internal limit reached'
     });
     expect(safeRef).toContain('(Ref: 54000)');
+  });
+
+  it('constructs safe Stripe and Razorpay checkout URLs with user attribution params', () => {
+    const stripe = buildStripeCheckoutUrl(
+      'https://buy.stripe.com/test_pro',
+      'user-123',
+      'steward@treequill.com'
+    );
+    expect(stripe).toContain('client_reference_id=user-123');
+    expect(stripe).toContain('prefilled_email=steward%40treequill.com');
+
+    const rzp = buildRazorpayCheckoutUrl(
+      'https://rzp.io/l/treequill-team',
+      'user-123',
+      'steward@treequill.com',
+      'team'
+    );
+    expect(rzp).toContain('notes%5Buser_id%5D=user-123');
+    expect(rzp).toContain('notes%5Bplan%5D=team');
+    expect(rzp).toContain('prefill%5Bemail%5D=steward%40treequill.com');
+
+    expect(buildStripeCheckoutUrl('javascript:alert(1)', 'u1', 'a@b.com')).toBeNull();
+    expect(buildRazorpayCheckoutUrl('', 'u1', 'a@b.com', 'pro')).toBeNull();
   });
 });

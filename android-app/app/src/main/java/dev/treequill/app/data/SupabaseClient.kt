@@ -689,6 +689,19 @@ class SupabaseClient(
         return json.decodeFromString(raw)
     }
 
+    suspend fun verifyGooglePlaySubscription(
+        purchaseToken: String,
+        productId: String,
+        packageName: String
+    ) {
+        val body = buildJsonObject {
+            put("purchaseToken", purchaseToken)
+            put("productId", productId)
+            put("packageName", packageName)
+        }.toString()
+        authedPost("/functions/v1/verify-play-subscription", body)
+    }
+
     suspend fun exportFullUserBundle(userId: String, email: String, profile: ProfileDto?): String {
         val encUid = URLEncoder.encode(userId, "UTF-8")
         val plantingsRaw = authedGet("/rest/v1/plantings?user_id=eq.$encUid&select=*")

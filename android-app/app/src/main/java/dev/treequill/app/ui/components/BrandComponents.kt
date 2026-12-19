@@ -133,10 +133,15 @@ fun InitialsAvatar(
 }
 
 @Composable
-fun PlanTierBadge(plan: PlanTier, modifier: Modifier = Modifier) {
+fun PlanTierBadge(
+    plan: PlanTier,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
     val isProOrTeam = plan == PlanTier.PRO || plan == PlanTier.TEAM
     val bg = if (isProOrTeam) TreequillColors.ProGoldContainer else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (isProOrTeam) Color(0xFF7B5008) else MaterialTheme.colorScheme.onSurfaceVariant
+    val clickableModifier = if (onClick != null) modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onClick) else modifier
 
     Surface(
         color = bg,
@@ -146,7 +151,7 @@ fun PlanTierBadge(plan: PlanTier, modifier: Modifier = Modifier) {
             1.dp,
             if (isProOrTeam) TreequillColors.ProGold.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
         ),
-        modifier = modifier
+        modifier = clickableModifier
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),

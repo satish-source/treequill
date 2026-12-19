@@ -1,18 +1,7 @@
 import { useState } from 'react';
 import { siteConfig } from '@/config/site';
+import { buildRazorpayCheckoutUrl, buildStripeCheckoutUrl } from '@/lib/billing';
 import { getEffectivePlan, type SubscriptionRow } from '@/lib/supabase';
-
-function appendCheckoutParams(baseUrl: string | undefined, userId: string, email: string): string | null {
-  if (!baseUrl) return null;
-  try {
-    const url = new URL(baseUrl);
-    url.searchParams.set('client_reference_id', userId);
-    if (email) url.searchParams.set('prefilled_email', email);
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
 
 export function BillingPanel({
   userId,
@@ -34,8 +23,10 @@ export function BillingPanel({
   const razorpayPro = import.meta.env.PUBLIC_RAZORPAY_PRO_LINK as string | undefined;
   const razorpayTeam = import.meta.env.PUBLIC_RAZORPAY_TEAM_LINK as string | undefined;
 
-  const proLink = appendCheckoutParams(yearly ? proYearly : proMonthly, userId, userEmail);
-  const teamLink = appendCheckoutParams(yearly ? teamYearly : teamMonthly, userId, userEmail);
+  const proLink = buildStripeCheckoutUrl(yearly ? proYearly : proMonthly, userId, userEmail);
+  const teamLink = buildStripeCheckoutUrl(yearly ? teamYearly : teamMonthly, userId, userEmail);
+  const rzpProLink = buildRazorpayCheckoutUrl(razorpayPro, userId, userEmail, 'pro');
+  const rzpTeamLink = buildRazorpayCheckoutUrl(razorpayTeam, userId, userEmail, 'team');
   const activePlan = getEffectivePlan(subscription);
   const isLaunchPass =
     activePlan === 'pro' &&
@@ -136,9 +127,11 @@ export function BillingPanel({
               Add Stripe Payment Link URL in <code className="font-mono">.env</code> to enable checkout.
             </p>
           )}
-          {razorpayEnabled && razorpayPro && (
+          {razorpayEnabled && rzpProLink && (
             <a
-              href={razorpayPro}
+              href={rzpProLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="block w-full text-center rounded-md border border-[var(--border-color)] px-4 py-2 text-xs font-semibold"
             >
               Pay in INR with Razorpay
@@ -175,9 +168,11 @@ export function BillingPanel({
               Add Team Stripe Payment Link URL in <code className="font-mono">.env</code> to enable checkout.
             </p>
           )}
-          {razorpayEnabled && razorpayTeam && (
+          {razorpayEnabled && rzpTeamLink && (
             <a
-              href={razorpayTeam}
+              href={rzpTeamLink}
+              target="_blank"
+              rel="noopener noreferrer"
               className="block w-full text-center rounded-md border border-[var(--border-color)] px-4 py-2 text-xs font-semibold"
             >
               Pay in INR with Razorpay

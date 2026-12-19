@@ -100,6 +100,7 @@ fun ProfileScreen(
     themeMode: AppThemeMode,
     onChangeTheme: (AppThemeMode) -> Unit,
     onSyncNow: () -> Unit,
+    onOpenPlans: () -> Unit,
     onSignedOut: () -> Unit,
     onFeedback: (String) -> Unit
 ) {
@@ -344,6 +345,12 @@ fun ProfileScreen(
                                 )
                             }
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenPlans,
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text("Compare Plans & Subscriptions")
                     }
                 }
             }

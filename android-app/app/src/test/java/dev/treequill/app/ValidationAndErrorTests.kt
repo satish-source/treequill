@@ -1,6 +1,7 @@
 package dev.treequill.app
 
 import dev.treequill.app.core.BackendApiException
+import dev.treequill.app.core.BillingUrlHelper
 import dev.treequill.app.core.OAuthRedirectParser
 import dev.treequill.app.core.ParsedOAuthRedirect
 import dev.treequill.app.core.ProToolkitHelpers
@@ -183,5 +184,16 @@ class ValidationAndErrorTests {
         assertTrue(geo.contains("\"FeatureCollection\""))
         assertTrue(geo.contains("77.5946"))
         assertTrue(geo.contains("12.9716"))
+
+        assertEquals(PlanTier.PRO, BillingUrlHelper.resolvePlanTierFromPlayProduct(BillingUrlHelper.PLAY_PRO_YEARLY))
+        assertEquals(PlanTier.TEAM, BillingUrlHelper.resolvePlanTierFromPlayProduct(BillingUrlHelper.PLAY_TEAM_MONTHLY))
+
+        val stripeUrl = BillingUrlHelper.buildStripeCheckoutUrl("https://buy.stripe.com/test_1", "uid-9", "a@b.com")
+        assertNotNull(stripeUrl)
+        assertTrue(stripeUrl!!.contains("client_reference_id=uid-9"))
+
+        val rzpUrl = BillingUrlHelper.buildRazorpayCheckoutUrl("https://rzp.io/l/team", "uid-9", "a@b.com", PlanTier.TEAM)
+        assertNotNull(rzpUrl)
+        assertTrue(rzpUrl!!.contains("notes%5Bplan%5D=team"))
     }
 }

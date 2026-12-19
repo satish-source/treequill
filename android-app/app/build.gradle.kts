@@ -43,6 +43,14 @@ fun escapeBuildConfigString(value: String): String =
 val supabaseUrl = resolveConfigValue("PUBLIC_SUPABASE_URL", "SUPABASE_URL")
 val supabaseAnonKey = resolveConfigValue("PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY")
 val siteUrl = resolveConfigValue("PUBLIC_SITE_URL", "SITE_URL").ifBlank { "https://treequill.pages.dev" }
+val stripeProMonthly = resolveConfigValue("PUBLIC_STRIPE_PRO_MONTHLY_LINK")
+val stripeProYearly = resolveConfigValue("PUBLIC_STRIPE_PRO_YEARLY_LINK")
+val stripeTeamMonthly = resolveConfigValue("PUBLIC_STRIPE_TEAM_MONTHLY_LINK")
+val stripeTeamYearly = resolveConfigValue("PUBLIC_STRIPE_TEAM_YEARLY_LINK")
+val stripePortalUrl = resolveConfigValue("PUBLIC_STRIPE_PORTAL_URL")
+val razorpayEnabled = resolveConfigValue("PUBLIC_RAZORPAY_ENABLED").equals("true", ignoreCase = true)
+val razorpayProLink = resolveConfigValue("PUBLIC_RAZORPAY_PRO_LINK")
+val razorpayTeamLink = resolveConfigValue("PUBLIC_RAZORPAY_TEAM_LINK")
 
 val keystorePath = resolveConfigValue("RELEASE_KEYSTORE_PATH")
 val keystorePassword = resolveConfigValue("RELEASE_KEYSTORE_PASSWORD")
@@ -62,13 +70,21 @@ android {
         applicationId = "dev.treequill.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.1.0"
+        versionCode = 6
+        versionName = "2.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", "\"${escapeBuildConfigString(supabaseUrl)}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${escapeBuildConfigString(supabaseAnonKey)}\"")
         buildConfigField("String", "SITE_URL", "\"${escapeBuildConfigString(siteUrl)}\"")
+        buildConfigField("String", "STRIPE_PRO_MONTHLY_LINK", "\"${escapeBuildConfigString(stripeProMonthly)}\"")
+        buildConfigField("String", "STRIPE_PRO_YEARLY_LINK", "\"${escapeBuildConfigString(stripeProYearly)}\"")
+        buildConfigField("String", "STRIPE_TEAM_MONTHLY_LINK", "\"${escapeBuildConfigString(stripeTeamMonthly)}\"")
+        buildConfigField("String", "STRIPE_TEAM_YEARLY_LINK", "\"${escapeBuildConfigString(stripeTeamYearly)}\"")
+        buildConfigField("String", "STRIPE_PORTAL_URL", "\"${escapeBuildConfigString(stripePortalUrl)}\"")
+        buildConfigField("boolean", "RAZORPAY_ENABLED", razorpayEnabled.toString())
+        buildConfigField("String", "RAZORPAY_PRO_LINK", "\"${escapeBuildConfigString(razorpayProLink)}\"")
+        buildConfigField("String", "RAZORPAY_TEAM_LINK", "\"${escapeBuildConfigString(razorpayTeamLink)}\"")
     }
 
     signingConfigs {
@@ -148,6 +164,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")

@@ -61,6 +61,7 @@ import dev.treequill.app.ui.components.TreequillLogoMark
 import dev.treequill.app.ui.screens.AuthScreen
 import dev.treequill.app.ui.screens.GrowthTimelineDialog
 import dev.treequill.app.ui.screens.OverviewScreen
+import dev.treequill.app.ui.screens.PlansAndBillingDialog
 import dev.treequill.app.ui.screens.PlantingsScreen
 import dev.treequill.app.ui.screens.ProToolsScreen
 import dev.treequill.app.ui.screens.ProToolsSection
@@ -103,6 +104,7 @@ fun TreequillAppRoot(
     var prefillSpeciesId by remember { mutableStateOf<String?>(null) }
     var prefillCoord by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var checkInTarget by remember { mutableStateOf<PlantingRecord?>(null) }
+    var showPlansDialog by remember { mutableStateOf(false) }
 
     // Exchange OAuth PKCE code or implicit tokens without cancelling mid-flight on key reset
     LaunchedEffect(incomingOAuthRedirect, incomingAuthError) {
@@ -248,7 +250,10 @@ fun TreequillAppRoot(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                PlanTierBadge(plan = state.effectivePlan)
+                                PlanTierBadge(
+                                    plan = state.effectivePlan,
+                                    onClick = { showPlansDialog = true }
+                                )
                             }
                         },
                         actions = {
@@ -406,6 +411,7 @@ fun TreequillAppRoot(
                                 )
                             }
                         },
+                        onOpenPlans = { showPlansDialog = true },
                         onSignedOut = { activeTab = BottomTab.HOME },
                         onFeedback = { msg ->
                             scope.launch { snackbarHostState.showSnackbar(msg) }
@@ -457,6 +463,17 @@ fun TreequillAppRoot(
                 },
                 onUpdated = { msg ->
                     checkInTarget = null
+                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                }
+            )
+        }
+
+        if (showPlansDialog) {
+            PlansAndBillingDialog(
+                state = state,
+                repository = container.repository,
+                onDismiss = { showPlansDialog = false },
+                onFeedback = { msg ->
                     scope.launch { snackbarHostState.showSnackbar(msg) }
                 }
             )

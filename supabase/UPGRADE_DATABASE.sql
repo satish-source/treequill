@@ -2083,5 +2083,8 @@ ON CONFLICT (code) DO UPDATE SET
   description = EXCLUDED.description,
   threshold = EXCLUDED.threshold;
 
+-- Support Google Play Billing alongside Stripe and Razorpay
+ALTER TYPE public.billing_provider ADD VALUE IF NOT EXISTS 'google_play';
+
 -- Reload PostgREST schema cache so new columns & RPCs work immediately
 NOTIFY pgrst, 'reload schema';

@@ -34,6 +34,14 @@ jobs:
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
+          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
+          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
+          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
+          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
@@ -41,6 +49,14 @@ jobs:
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
+          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
+          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
+          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
+          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload Treequill Debug APK
@@ -56,6 +72,14 @@ jobs:
           PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
+          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
+          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
+          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
+          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
+          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
+          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
