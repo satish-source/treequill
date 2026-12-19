@@ -3,10 +3,13 @@ package dev.treequill.app
 import dev.treequill.app.core.BackendApiException
 import dev.treequill.app.core.OAuthRedirectParser
 import dev.treequill.app.core.ParsedOAuthRedirect
+import dev.treequill.app.core.ProToolkitHelpers
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.UserFacingException
 import dev.treequill.app.core.Validation
 import dev.treequill.app.data.PlanTier
+import dev.treequill.app.data.PlantCondition
+import dev.treequill.app.data.PlantingRecord
 import dev.treequill.app.data.SubscriptionDto
 import dev.treequill.app.data.resolveEffectivePlan
 import org.junit.Assert.assertEquals
@@ -139,5 +142,46 @@ class ValidationAndErrorTests {
             ParsedOAuthRedirect.Ignored,
             OAuthRedirectParser.parse("https://treequill.pages.dev/trees/neem")
         )
+    }
+
+    @Test
+    fun calculatesSpacingPlanMilestonesAndProExports() {
+        val spacing = ProToolkitHelpers.calculateSpacingPlan(
+            plotLengthMeters = 30.0,
+            plotWidthMeters = 15.0,
+            spacingMeters = 3.0
+        )
+        assertEquals(10, spacing.columns)
+        assertEquals(5, spacing.rows)
+        assertEquals(50, spacing.totalSaplings)
+        assertEquals(250.0, spacing.estCo2LowKgPerYr, 0.01)
+
+        val badges = ProToolkitHelpers.evaluateMilestones(verifiedTrees = 12, uniqueSpecies = 6)
+        assertTrue(badges.first { it.code == "first_root" }.unlocked)
+        assertTrue(badges.first { it.code == "ten_strong" }.unlocked)
+        assertTrue(badges.first { it.code == "species_steward" }.unlocked)
+        assertFalse(badges.first { it.code == "twenty_five_grove" }.unlocked)
+
+        val sample = listOf(
+            PlantingRecord(
+                id = "rec-1",
+                customSpeciesName = "Neem, Azadirachta",
+                condition = PlantCondition.SAPLING,
+                treesCount = 4,
+                plantingDate = "2026-12-19",
+                latitude = 12.9716,
+                longitude = 77.5946,
+                locationName = "School \"East\" Yard",
+                notes = "Watered well"
+            )
+        )
+        val csv = ProToolkitHelpers.buildPlantingsCsv(sample)
+        assertTrue(csv.contains("\"Neem, Azadirachta\""))
+        assertTrue(csv.contains("\"School \"\"East\"\" Yard\""))
+
+        val geo = ProToolkitHelpers.buildPlantingsGeoJson(sample)
+        assertTrue(geo.contains("\"FeatureCollection\""))
+        assertTrue(geo.contains("77.5946"))
+        assertTrue(geo.contains("12.9716"))
     }
 }

@@ -299,6 +299,16 @@ data class CheckInDraftPayload(
     val archiveLostSpot: Boolean = false
 )
 
+@Serializable
+data class LeaderboardEntryDto(
+    val username: String = "",
+    @SerialName("display_name") val displayName: String? = null,
+    val location: String? = null,
+    @SerialName("total_trees") val totalTrees: Long = 0L,
+    @SerialName("unique_species") val uniqueSpecies: Long = 0L,
+    @SerialName("streak_weeks") val streakWeeks: Int = 0
+)
+
 fun resolveEffectivePlan(sub: SubscriptionDto?, nowMs: Long = System.currentTimeMillis()): PlanTier {
     if (sub == null) return PlanTier.FREE
     if (sub.status != "active" && sub.status != "trialing") return PlanTier.FREE

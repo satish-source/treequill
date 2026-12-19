@@ -97,6 +97,8 @@ fun RecordPlantingDialog(
     speciesList: List<SpeciesDto>,
     editingRecord: PlantingRecord? = null,
     replantFromRecord: PlantingRecord? = null,
+    initialSpeciesId: String? = null,
+    initialCoordinate: Pair<Double, Double>? = null,
     onDismiss: () -> Unit,
     onSaved: (String) -> Unit
 ) {
@@ -112,7 +114,7 @@ fun RecordPlantingDialog(
         )
     }
     var speciesSearch by remember { mutableStateOf("") }
-    var selectedSpeciesId by remember { mutableStateOf(source?.speciesId ?: "") }
+    var selectedSpeciesId by remember { mutableStateOf(source?.speciesId ?: initialSpeciesId ?: "") }
     var customSpeciesName by remember { mutableStateOf(source?.customSpeciesName ?: "") }
 
     var condition by remember { mutableStateOf(editingRecord?.condition ?: PlantCondition.SAPLING) }
@@ -128,8 +130,8 @@ fun RecordPlantingDialog(
     }
     var treesCountText by remember { mutableStateOf((source?.treesCount ?: 1).toString()) }
     var plantingDate by remember { mutableStateOf(editingRecord?.plantingDate ?: LocalDate.now().toString()) }
-    var latitudeText by remember { mutableStateOf((source?.latitude ?: 12.9716).toString()) }
-    var longitudeText by remember { mutableStateOf((source?.longitude ?: 77.5946).toString()) }
+    var latitudeText by remember { mutableStateOf((source?.latitude ?: initialCoordinate?.first ?: 12.9716).toString()) }
+    var longitudeText by remember { mutableStateOf((source?.longitude ?: initialCoordinate?.second ?: 77.5946).toString()) }
     var locationName by remember { mutableStateOf(source?.locationName ?: "") }
     var notes by remember {
         mutableStateOf(

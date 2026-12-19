@@ -3,6 +3,8 @@ package dev.treequill.app.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +12,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,18 +40,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.PlantingPhotoDto
 import dev.treequill.app.ui.theme.TreequillColors
 import dev.treequill.app.ui.theme.TreequillTheme
@@ -82,6 +95,226 @@ fun TreequillLogoMark(size: Dp = 36.dp) {
 }
 
 @Composable
+fun InitialsAvatar(
+    displayName: String,
+    size: Dp = 40.dp,
+    isPro: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    val initials = displayName
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+        .ifEmpty { "TQ" }
+
+    val ringColor = if (isPro) TreequillColors.ProGold else TreequillColors.LeafSoft.copy(alpha = 0.7f)
+    val baseMod = Modifier
+        .size(size)
+        .clip(CircleShape)
+        .border(width = if (isPro) 2.dp else 1.5.dp, color = ringColor, shape = CircleShape)
+        .background(
+            Brush.linearGradient(
+                colors = listOf(TreequillColors.HeroStart, TreequillColors.HeroEnd)
+            )
+        )
+    val clickableMod = if (onClick != null) baseMod.clickable(onClick = onClick) else baseMod
+
+    Box(modifier = clickableMod, contentAlignment = Alignment.Center) {
+        Text(
+            text = initials,
+            color = Color.White,
+            style = if (size >= 56.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun PlanTierBadge(plan: PlanTier, modifier: Modifier = Modifier) {
+    val isProOrTeam = plan == PlanTier.PRO || plan == PlanTier.TEAM
+    val bg = if (isProOrTeam) TreequillColors.ProGoldContainer else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (isProOrTeam) Color(0xFF7B5008) else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(
+            1.dp,
+            if (isProOrTeam) TreequillColors.ProGold.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+        ),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (isProOrTeam) {
+                Icon(
+                    imageVector = Icons.Outlined.WorkspacePremium,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+            Text(
+                text = plan.label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+data class NavBarItemSpec(
+    val id: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val badgeCount: Int = 0
+)
+
+@Composable
+fun PlayStoreBottomNavBar(
+    leftItems: List<NavBarItemSpec>,
+    rightItems: List<NavBarItemSpec>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    onCenterPlantClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp,
+        shadowElevation = 10.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                leftItems.forEach { item ->
+                    NavDockSlot(
+                        item = item,
+                        selected = item.id == selectedId,
+                        onClick = { onSelect(item.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Elevated center "+ Plant" action button (Play Store signature center CTA)
+                Box(
+                    modifier = Modifier.weight(1.1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        onClick = onCenterPlantClick,
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .width(64.dp)
+                            .shadow(6.dp, RoundedCornerShape(18.dp))
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Record a planting",
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "Plant",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                rightItems.forEach { item ->
+                    NavDockSlot(
+                        item = item,
+                        selected = item.id == selectedId,
+                        onClick = { onSelect(item.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavDockSlot(
+    item: NavBarItemSpec,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                    )
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                    contentDescription = item.label,
+                    tint = if (selected) activeColor else inactiveColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            if (item.badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = (-6).dp, y = 2.dp)
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(TreequillColors.BarkAmber)
+                )
+            }
+        }
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) activeColor else inactiveColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun StatusPill(
     label: String,
     containerColor: Color,
@@ -91,13 +324,13 @@ fun StatusPill(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(999.dp),
         modifier = modifier
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
@@ -112,6 +345,7 @@ fun MetricCard(
 ) {
     Card(
         modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {

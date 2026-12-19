@@ -1,5 +1,6 @@
 package dev.treequill.app.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,8 +30,10 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -139,7 +143,7 @@ fun PlantingsScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Text("Plantings log", style = MaterialTheme.typography.headlineMedium)
+            Text("My Forest Log (${state.allPlantings.size})", style = MaterialTheme.typography.headlineMedium)
         }
 
         item {
@@ -156,6 +160,15 @@ fun PlantingsScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 label = { Text("Search species, site, or notes...") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -193,6 +206,7 @@ fun PlantingsScreen(
         } else {
             items(filtered, key = { it.id }) { record ->
                 Card(
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
@@ -306,6 +320,17 @@ fun PlantingsScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("QR Tag")
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val uri = Uri.parse("geo:${record.latitude},${record.longitude}?q=${record.latitude},${record.longitude}(${Uri.encode(record.displaySpeciesName)})")
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                        .onFailure { onFeedback("No map app installed.") }
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Map")
                             }
                             IconButton(onClick = { deleteCandidate = record }) {
                                 Icon(

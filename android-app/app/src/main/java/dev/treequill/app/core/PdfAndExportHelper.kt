@@ -18,6 +18,8 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import dev.treequill.app.data.CertificateDto
 import dev.treequill.app.data.PlantingRecord
+import dev.treequill.app.data.ProfileDto
+import dev.treequill.app.data.UserAnalyticsDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -88,6 +90,32 @@ object PdfAndExportHelper {
     ): File = withContext(Dispatchers.IO) {
         val bytes = content.toByteArray(Charsets.UTF_8)
         saveToDownloadsBestEffort(context, fileName, mimeType, bytes)
+        writeCacheShareFile(context, fileName, bytes)
+    }
+
+    suspend fun createAndShareImpactReportPdf(
+        context: Context,
+        profile: ProfileDto?,
+        analytics: UserAnalyticsDto?,
+        plantings: List<PlantingRecord>,
+        siteUrl: String
+    ): File = withContext(Dispatchers.IO) {
+        val doc = PdfDocument()
+        // A4 portrait (595 x 842 pt)
+        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+        val page = doc.startPage(pageInfo)
+        drawImpactReport(page.canvas, profile, analytics, plantings, siteUrl)
+        doc.finishPage(page)
+
+        val bytes = ByteArrayOutputStream().use { out ->
+            doc.writeTo(out)
+            doc.close()
+            out.toByteArray()
+        }
+
+        val slug = (profile?.username ?: "steward").replace(Regex("[^a-zA-Z0-9_-]"), "").take(20).ifEmpty { "steward" }
+        val fileName = "treequill-impact-report-$slug.pdf"
+        saveToDownloadsBestEffort(context, fileName, "application/pdf", bytes)
         writeCacheShareFile(context, fileName, bytes)
     }
 
@@ -224,6 +252,129 @@ object PdfAndExportHelper {
             textSize = 11f
         }
         canvas.drawText("Scan QR to verify planting & growth stage timeline", 64f, 512f, footerPaint)
+    }
+
+    private fun drawImpactReport(
+        canvas: Canvas,
+        profile: ProfileDto?,
+        analytics: UserAnalyticsDto?,
+        plantings: List<PlantingRecord>,
+        siteUrl: String
+    ) {
+        canvas.drawRect(0f, 0f, 595f, 842f, Paint().apply { color = COLOR_PAPER })
+        canvas.drawRect(24f, 24f, 571f, 818f, Paint().apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+            color = COLOR_FOREST
+        })
+
+        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_ACCENT
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        canvas.drawText("TREEQUILL PRO IMPACT REPORT", 44f, 64f, brandPaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_FOREST
+            textSize = 24f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        }
+        val stewardName = profile?.displayName?.takeIf { it.isNotBlank() } ?: profile?.username ?: "Treequill Steward"
+        canvas.drawText(stewardName.take(36), 44f, 96f, titlePaint)
+
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_MUTED
+            textSize = 12f
+        }
+        val handle = profile?.username?.takeIf { it.isNotBlank() }?.let { "@$it" }.orEmpty()
+        val loc = profile?.location?.takeIf { it.isNotBlank() }?.let { "  •  $it" }.orEmpty()
+        canvas.drawText("$handle$loc  •  Generated ${java.time.LocalDate.now()}", 44f, 118f, subPaint)
+
+        val totalVerified = analytics?.totalTrees ?: plantings.sumOf { it.acceptedTreesCount.toLong() }
+        val totalRecords = analytics?.totalRecords ?: plantings.count { it.plantingPhotos.isNotEmpty() }
+        val speciesCount = analytics?.uniqueSpecies ?: plantings.map { it.displaySpeciesName }.distinct().size
+        val survival = analytics?.checkedSurvivalRate?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "—"
+        val co2Text = if (analytics != null && totalVerified > 0) {
+            "${analytics.estimatedAnnualCo2KgLow.toInt()}-${analytics.estimatedAnnualCo2KgHigh.toInt()} kg/yr"
+        } else {
+            "0 kg/yr"
+        }
+
+        val boxPaint = Paint().apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+            color = Color.parseColor("#CBD5CE")
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_MUTED; textSize = 11f }
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_FOREST
+            textSize = 20f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        }
+
+        val kpis = listOf(
+            "Verified Trees" to totalVerified.toString(),
+            "Verified Sites" to totalRecords.toString(),
+            "Survival Rate" to survival,
+            "Est. Annual CO2" to co2Text
+        )
+        kpis.forEachIndexed { idx, (label, value) ->
+            val col = idx % 2
+            val row = idx / 2
+            val left = 44f + col * 260f
+            val top = 142f + row * 78f
+            canvas.drawRect(left, top, left + 245f, top + 66f, boxPaint)
+            canvas.drawText(label, left + 12f, top + 22f, labelPaint)
+            canvas.drawText(value, left + 12f, top + 48f, valuePaint)
+        }
+
+        val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_FOREST
+            textSize = 15f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        canvas.drawText("Top Planted Species ($speciesCount total species)", 44f, 330f, sectionPaint)
+
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_TEXT; textSize = 12f }
+        val topSpecies = analytics?.bySpecies?.take(7).orEmpty()
+        var y = 356f
+        if (topSpecies.isEmpty()) {
+            canvas.drawText("Upload planting proof photos to populate verified species breakdown.", 44f, y, subPaint)
+            y += 24f
+        } else {
+            val maxT = (topSpecies.maxOfOrNull { it.trees } ?: 1).coerceAtLeast(1)
+            val barBg = Paint().apply { color = Color.parseColor("#E3EAE5") }
+            val barFill = Paint().apply { color = COLOR_ACCENT }
+            topSpecies.forEach { sp ->
+                canvas.drawText("${sp.name.take(28)} (${sp.trees})", 44f, y, bodyPaint)
+                val barWidth = (sp.trees.toFloat() / maxT.toFloat()) * 260f
+                canvas.drawRect(280f, y - 10f, 540f, y, barBg)
+                canvas.drawRect(280f, y - 10f, 280f + barWidth, y, barFill)
+                y += 24f
+            }
+        }
+
+        y = maxOf(y + 18f, 545f)
+        canvas.drawText("Recent Logged Sites", 44f, y, sectionPaint)
+        y += 22f
+        plantings.take(6).forEach { p ->
+            val line = "${p.plantingDate}  •  ${p.displaySpeciesName.take(22)} (${p.treesCount})  •  ${p.locationName?.take(22) ?: "Site"}"
+            canvas.drawText(line, 44f, y, bodyPaint)
+            y += 18f
+        }
+
+        val profileUrl = if (!profile?.username.isNullOrBlank() && profile?.isProfilePublic == true) {
+            "${siteUrl.trimEnd('/')}/u/${profile.username}"
+        } else {
+            siteUrl.trimEnd('/')
+        }
+        renderQrBitmap(profileUrl, 96)?.let { qr ->
+            canvas.drawBitmap(qr, 452f, 690f, null)
+            qr.recycle()
+        }
+        canvas.drawText("Verify online: $profileUrl", 44f, 764f, subPaint)
+        canvas.drawText("Note: CO2 figures are annual estimates for non-offset impact tracking.", 44f, 784f, subPaint)
     }
 
     private fun renderQrBitmap(content: String, sizePx: Int): Bitmap? {

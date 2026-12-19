@@ -4,29 +4,36 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Forest
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,28 +46,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.treequill.app.AppContainer
-import dev.treequill.app.core.AppThemeMode
 import dev.treequill.app.core.ParsedOAuthRedirect
 import dev.treequill.app.core.SafeErrors
+import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.PlantingRecord
+import dev.treequill.app.ui.components.InitialsAvatar
+import dev.treequill.app.ui.components.NavBarItemSpec
+import dev.treequill.app.ui.components.PlanTierBadge
+import dev.treequill.app.ui.components.PlayStoreBottomNavBar
 import dev.treequill.app.ui.components.TreequillLogoMark
 import dev.treequill.app.ui.screens.AuthScreen
-import dev.treequill.app.ui.screens.CareAndAnalyticsScreen
 import dev.treequill.app.ui.screens.GrowthTimelineDialog
 import dev.treequill.app.ui.screens.OverviewScreen
 import dev.treequill.app.ui.screens.PlantingsScreen
-import dev.treequill.app.ui.screens.ProfileAndSettingsScreen
+import dev.treequill.app.ui.screens.ProToolsScreen
+import dev.treequill.app.ui.screens.ProToolsSection
+import dev.treequill.app.ui.screens.ProfileScreen
 import dev.treequill.app.ui.screens.RecordPlantingDialog
+import dev.treequill.app.ui.theme.TreequillColors
 import dev.treequill.app.ui.theme.TreequillTheme
 import kotlinx.coroutines.launch
 
-private enum class BottomTab(val id: String, val label: String) {
-    OVERVIEW("overview", "Overview"),
-    PLANTINGS("plantings", "Plantings"),
-    CARE("care", "Care & PDFs"),
-    PROFILE("profile", "Settings")
+private enum class BottomTab(val id: String, val navLabel: String, val headerTitle: String) {
+    HOME("home", "Home", "Treequill"),
+    TREES("trees", "Trees", "My Forest"),
+    TOOLS("tools", "Pro Tools", "Pro Toolkit"),
+    PROFILE("profile", "Profile", "Impact Profile")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +91,8 @@ fun TreequillAppRoot(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var themeMode by remember { mutableStateOf(container.sessionStore.getThemeMode()) }
-    var activeTab by remember { mutableStateOf(BottomTab.OVERVIEW) }
+    var activeTab by remember { mutableStateOf(BottomTab.HOME) }
+    var proToolsSection by remember { mutableStateOf(ProToolsSection.TOOLKIT) }
     var authErrorBanner by remember { mutableStateOf<String?>(null) }
     var isExchangingOAuth by remember { mutableStateOf(false) }
     var lastHandledOAuth by remember { mutableStateOf<ParsedOAuthRedirect?>(null) }
@@ -85,6 +100,8 @@ fun TreequillAppRoot(
     var showRecordDialog by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<PlantingRecord?>(null) }
     var replantSource by remember { mutableStateOf<PlantingRecord?>(null) }
+    var prefillSpeciesId by remember { mutableStateOf<String?>(null) }
+    var prefillCoord by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var checkInTarget by remember { mutableStateOf<PlantingRecord?>(null) }
 
     // Exchange OAuth PKCE code or implicit tokens without cancelling mid-flight on key reset
@@ -175,60 +192,112 @@ fun TreequillAppRoot(
             return@TreequillTheme
         }
 
+        val pendingCount = state.pendingPlantings.size + state.pendingCheckInsCount
+        val profileDisplayName = state.profile?.displayName?.takeIf { it.isNotBlank() }
+            ?: state.profile?.username
+            ?: state.session?.email?.substringBefore("@")
+            ?: "Treequill"
+        val isProOrTeam = state.effectivePlan == PlanTier.PRO || state.effectivePlan == PlanTier.TEAM
+
+        val leftNav = listOf(
+            NavBarItemSpec(
+                id = BottomTab.HOME.id,
+                label = BottomTab.HOME.navLabel,
+                selectedIcon = Icons.Filled.Home,
+                unselectedIcon = Icons.Outlined.Home
+            ),
+            NavBarItemSpec(
+                id = BottomTab.TREES.id,
+                label = BottomTab.TREES.navLabel,
+                selectedIcon = Icons.Filled.Forest,
+                unselectedIcon = Icons.Outlined.Forest,
+                badgeCount = pendingCount
+            )
+        )
+        val rightNav = listOf(
+            NavBarItemSpec(
+                id = BottomTab.TOOLS.id,
+                label = BottomTab.TOOLS.navLabel,
+                selectedIcon = Icons.Filled.AutoAwesome,
+                unselectedIcon = Icons.Outlined.AutoAwesome
+            ),
+            NavBarItemSpec(
+                id = BottomTab.PROFILE.id,
+                label = BottomTab.PROFILE.navLabel,
+                selectedIcon = Icons.Filled.Person,
+                unselectedIcon = Icons.Outlined.Person
+            )
+        )
+
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TreequillLogoMark(size = 28.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text("Treequill", style = MaterialTheme.typography.titleLarge)
+                Box {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                TreequillLogoMark(size = 28.dp)
+                                Text(
+                                    text = activeTab.headerTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                PlanTierBadge(plan = state.effectivePlan)
+                            }
+                        },
+                        actions = {
+                            if (state.isOffline) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudOff,
+                                    contentDescription = "Offline mode",
+                                    tint = TreequillColors.BarkAmber,
+                                    modifier = Modifier.padding(end = 6.dp).size(20.dp)
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = { scope.launch { container.repository.refreshFromCloud(syncFirst = true) } },
+                                    enabled = !state.isLoading
+                                ) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "Sync & refresh")
+                                }
+                            }
+                            InitialsAvatar(
+                                displayName = profileDisplayName,
+                                size = 34.dp,
+                                isPro = isProOrTeam,
+                                onClick = { activeTab = BottomTab.PROFILE }
+                            )
+                            Spacer(Modifier.width(12.dp))
                         }
-                    }
-                )
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                    )
+                }
             },
             bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = activeTab == BottomTab.OVERVIEW,
-                        onClick = { activeTab = BottomTab.OVERVIEW },
-                        icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                        label = { Text(BottomTab.OVERVIEW.label) }
-                    )
-                    NavigationBarItem(
-                        selected = activeTab == BottomTab.PLANTINGS,
-                        onClick = { activeTab = BottomTab.PLANTINGS },
-                        icon = { Icon(Icons.Outlined.Forest, contentDescription = null) },
-                        label = { Text(BottomTab.PLANTINGS.label) }
-                    )
-                    NavigationBarItem(
-                        selected = activeTab == BottomTab.CARE,
-                        onClick = { activeTab = BottomTab.CARE },
-                        icon = { Icon(Icons.Outlined.Verified, contentDescription = null) },
-                        label = { Text(BottomTab.CARE.label) }
-                    )
-                    NavigationBarItem(
-                        selected = activeTab == BottomTab.PROFILE,
-                        onClick = { activeTab = BottomTab.PROFILE },
-                        icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                        label = { Text(BottomTab.PROFILE.label) }
-                    )
-                }
-            },
-            floatingActionButton = {
-                if (activeTab == BottomTab.OVERVIEW || activeTab == BottomTab.PLANTINGS) {
-                    FloatingActionButton(
-                        onClick = {
-                            editingRecord = null
-                            replantSource = null
-                            showRecordDialog = true
-                        },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Record a planting")
+                PlayStoreBottomNavBar(
+                    leftItems = leftNav,
+                    rightItems = rightNav,
+                    selectedId = activeTab.id,
+                    onSelect = { targetId ->
+                        activeTab = BottomTab.entries.firstOrNull { it.id == targetId } ?: BottomTab.HOME
+                    },
+                    onCenterPlantClick = {
+                        editingRecord = null
+                        replantSource = null
+                        prefillSpeciesId = null
+                        prefillCoord = null
+                        showRecordDialog = true
                     }
-                }
+                )
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
         ) { innerPadding ->
@@ -238,7 +307,7 @@ fun TreequillAppRoot(
                     .padding(innerPadding)
             ) {
                 when (activeTab) {
-                    BottomTab.OVERVIEW -> OverviewScreen(
+                    BottomTab.HOME -> OverviewScreen(
                         state = state,
                         onRefresh = {
                             scope.launch { container.repository.refreshFromCloud(syncFirst = true) }
@@ -255,15 +324,19 @@ fun TreequillAppRoot(
                         onOpenRecordPlanting = {
                             editingRecord = null
                             replantSource = null
+                            prefillSpeciesId = null
+                            prefillCoord = null
                             showRecordDialog = true
                         },
                         onOpenPlantingDetail = { rec -> checkInTarget = rec },
-                        onOpenTab = { targetId ->
-                            activeTab = BottomTab.entries.firstOrNull { it.id == targetId } ?: BottomTab.OVERVIEW
-                        }
+                        onOpenProSection = { targetSection ->
+                            proToolsSection = targetSection
+                            activeTab = BottomTab.TOOLS
+                        },
+                        onOpenTreesTab = { activeTab = BottomTab.TREES }
                     )
 
-                    BottomTab.PLANTINGS -> PlantingsScreen(
+                    BottomTab.TREES -> PlantingsScreen(
                         state = state,
                         repository = container.repository,
                         onSyncNow = {
@@ -276,11 +349,15 @@ fun TreequillAppRoot(
                         onEditPlanting = { rec ->
                             editingRecord = rec
                             replantSource = null
+                            prefillSpeciesId = null
+                            prefillCoord = null
                             showRecordDialog = true
                         },
                         onReplantFrom = { rec ->
                             editingRecord = null
                             replantSource = rec
+                            prefillSpeciesId = null
+                            prefillCoord = null
                             showRecordDialog = true
                         },
                         onOpenCheckIn = { rec -> checkInTarget = rec },
@@ -289,15 +366,30 @@ fun TreequillAppRoot(
                         }
                     )
 
-                    BottomTab.CARE -> CareAndAnalyticsScreen(
+                    BottomTab.TOOLS -> ProToolsScreen(
                         state = state,
                         repository = container.repository,
+                        initialSection = proToolsSection,
+                        onPlantWithSpecies = { sp ->
+                            editingRecord = null
+                            replantSource = null
+                            prefillSpeciesId = sp.id
+                            prefillCoord = null
+                            showRecordDialog = true
+                        },
+                        onPlantAtCoordinate = { lat, lng ->
+                            editingRecord = null
+                            replantSource = null
+                            prefillSpeciesId = null
+                            prefillCoord = lat to lng
+                            showRecordDialog = true
+                        },
                         onFeedback = { msg ->
                             scope.launch { snackbarHostState.showSnackbar(msg) }
                         }
                     )
 
-                    BottomTab.PROFILE -> ProfileAndSettingsScreen(
+                    BottomTab.PROFILE -> ProfileScreen(
                         state = state,
                         repository = container.repository,
                         themeMode = themeMode,
@@ -305,7 +397,16 @@ fun TreequillAppRoot(
                             themeMode = next
                             container.sessionStore.setThemeMode(next)
                         },
-                        onSignedOut = { activeTab = BottomTab.OVERVIEW },
+                        onSyncNow = {
+                            scope.launch {
+                                val count = container.repository.syncPendingQueue()
+                                container.repository.refreshFromCloud(syncFirst = false)
+                                snackbarHostState.showSnackbar(
+                                    if (count > 0) "Synced $count queued item(s)." else "Workspace is up to date."
+                                )
+                            }
+                        },
+                        onSignedOut = { activeTab = BottomTab.HOME },
                         onFeedback = { msg ->
                             scope.launch { snackbarHostState.showSnackbar(msg) }
                         }
@@ -321,15 +422,21 @@ fun TreequillAppRoot(
                 speciesList = state.species,
                 editingRecord = editingRecord,
                 replantFromRecord = replantSource,
+                initialSpeciesId = prefillSpeciesId,
+                initialCoordinate = prefillCoord,
                 onDismiss = {
                     showRecordDialog = false
                     editingRecord = null
                     replantSource = null
+                    prefillSpeciesId = null
+                    prefillCoord = null
                 },
                 onSaved = { msg ->
                     showRecordDialog = false
                     editingRecord = null
                     replantSource = null
+                    prefillSpeciesId = null
+                    prefillCoord = null
                     scope.launch { snackbarHostState.showSnackbar(msg) }
                 }
             )
@@ -344,6 +451,8 @@ fun TreequillAppRoot(
                     checkInTarget = null
                     editingRecord = null
                     replantSource = source
+                    prefillSpeciesId = null
+                    prefillCoord = null
                     showRecordDialog = true
                 },
                 onUpdated = { msg ->

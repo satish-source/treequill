@@ -31,6 +31,11 @@ object TreequillColors {
     val TextMutedLight = Color(0xFF4B5C50)
     val TextDark = Color(0xFFF1F5F2)
     val TextMutedDark = Color(0xFFA7B8AD)
+    val HeroStart = Color(0xFF12281B)
+    val HeroEnd = Color(0xFF245435)
+    val EmeraldGlow = Color(0xFF2D9D61)
+    val ProGold = Color(0xFFC88A1E)
+    val ProGoldContainer = Color(0xFFFAF0D7)
 }
 
 private val LightColors = lightColorScheme(
@@ -119,6 +124,12 @@ private val TreequillTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp
     )
 )
 

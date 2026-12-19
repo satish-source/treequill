@@ -673,6 +673,22 @@ class SupabaseClient(
         return json.decodeFromString(raw)
     }
 
+    suspend fun fetchPublicLeaderboard(limit: Int = 25, offset: Int = 0): List<LeaderboardEntryDto> {
+        val cfg = requireConfig()
+        val body = buildJsonObject {
+            put("p_limit", limit.coerceIn(1, 100))
+            put("p_offset", offset.coerceAtLeast(0))
+        }.toString()
+        val req = Request.Builder()
+            .url("${cfg.url}/rest/v1/rpc/get_public_leaderboard")
+            .addHeader("apikey", cfg.anonKey)
+            .addHeader("Content-Type", "application/json")
+            .post(body.toRequestBody(jsonMedia))
+            .build()
+        val raw = executeRaw(req)
+        return json.decodeFromString(raw)
+    }
+
     suspend fun exportFullUserBundle(userId: String, email: String, profile: ProfileDto?): String {
         val encUid = URLEncoder.encode(userId, "UTF-8")
         val plantingsRaw = authedGet("/rest/v1/plantings?user_id=eq.$encUid&select=*")
