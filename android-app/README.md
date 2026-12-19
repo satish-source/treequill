@@ -1,18 +1,28 @@
-# Treequill Android App
+# Treequill Native Android App (Kotlin + Jetpack Compose)
 
-Android wrapper application (`dev.treequill.app`) for [https://treequill.pages.dev](https://treequill.pages.dev), supporting:
-- Fullscreen Treequill workspace (`/app`)
-- Camera proof capture (both in-app WebRTC camera view and native Android rear camera `ACTION_IMAGE_CAPTURE`)
-- GPS site coordinates (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`)
-- Offline fallback screen and pull-to-refresh
+Native offline-first Android application (`dev.treequill.app`) built with **Kotlin, Jetpack Compose (Material 3), SQLite offline queue, WorkManager background sync, CameraX, GPS LocationManager, ZXing QR Codes, and native PDF generation** backed directly by your **Supabase** project.
 
-## Building the APK
+## Highlights
+- **Offline-First Field Engine:** Plantings and compressed proof photos (EXIF GPS stripped, max 1600px / <= 5 MB) are saved locally in SQLite + `filesDir/proof_photos/` whenever signal drops, then automatically uploaded in the background via `SyncWorker` (`WorkManager`) as soon as connectivity returns.
+- **In-App CameraX + Phone Camera + Gallery:** Capture site proof photos right inside the app without background Activity loss, plus full portrait EXIF orientation normalization.
+- **AndroidKeyStore Encrypted Sessions & Google OAuth:** Supabase tokens are encrypted in `AES-256-GCM` backed by `AndroidKeyStore`. Google login opens Chrome Custom Tabs and returns cleanly via `dev.treequill.app://auth/callback` PKCE exchange.
+- **Native PDF Certificates, QR Stake Tags & Local Notifications:** Generate printable A4 Certificate PDFs and QR stake tags offline via Android `PdfDocument` (`Downloads/Treequill/` + Share Sheet) and schedule local care reminder notifications via `ReminderNotificationWorker`.
 
-### Option 1: Automatic APK build on GitHub Actions (No Android Studio needed)
-1. Push to `main`.
-2. Open **GitHub -> Actions -> Treequill Android APK**.
-3. Click **Run workflow** (or open the latest completed run) and download **`Treequill-Android-APK`** (`app-debug.apk`).
+## Supabase Setup Checklist
+1. Ensure [../supabase/UPGRADE_DATABASE.sql](../supabase/UPGRADE_DATABASE.sql) has been executed in Supabase SQL Editor.
+2. In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, add:
+   - `dev.treequill.app://auth/callback`
+   - `https://treequill.pages.dev/**`
+
+## Building the APK / Play Store `.aab`
+
+### Option 1: GitHub Actions (No local Android SDK needed)
+1. In **GitHub → Settings → Secrets and variables → Actions**, add:
+   - `PUBLIC_SUPABASE_URL`
+   - `PUBLIC_SUPABASE_ANON_KEY`
+   - *(Optional for signed release APK / Play Store `.aab`)* `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+2. Push to `main`, then open **GitHub → Actions → Treequill Android APK** and download **`Treequill-Android-APK`** (or **`Treequill-Android-Release`**).
 
 ### Option 2: Open locally in Android Studio
-1. Open the `android-app/` folder in **Android Studio**.
-2. Wait for Gradle Sync (`JDK 17`, `compileSdk 35`), then choose **Build -> Build Bundle(s) / APK(s) -> Build APK(s)** (or **Generate Signed App Bundle / APK** for Google Play Store `.aab`).
+1. Ensure `.env` exists in the repo root (copied from `.env.example` with `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`).
+2. Open `android-app/` in **Android Studio** (JDK 17, `compileSdk 35`) and click **Run** or **Build → Build APK(s)**.

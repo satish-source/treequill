@@ -62,8 +62,8 @@ This guide covers setting up **Supabase** (your database, login system, and phot
    - Make sure **Confirm email** is turned **ON** (so users verify their email before accessing the dashboard).
    - Set **Minimum password length** to **10** and require upper, lower, and numbers under **Authentication → Policies / Password settings** (if shown on your plan).
 2. Go to **Authentication** → **URL Configuration**:
-   - **Site URL:** `http://localhost:4321` (change to `https://treequill.com` once live).
-   - **Redirect URLs:** add `http://localhost:4321/**` and later `https://treequill.com/**`.
+   - **Site URL:** `http://localhost:4321` (change to `https://treequill.pages.dev` once live).
+   - **Redirect URLs:** add `http://localhost:4321/**`, `https://treequill.pages.dev/**`, and `dev.treequill.app://auth/callback` (for native Android Google Sign-In).
 3. *(Optional for Google Login in Phase 1)*: Under **Authentication → Providers → Google**, follow Supabase's instructions to add a Google OAuth Client ID and Secret from Google Cloud Console.
 
 ---
