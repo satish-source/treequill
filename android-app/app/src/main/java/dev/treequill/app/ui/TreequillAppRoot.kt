@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.treequill.app.AppContainer
 import dev.treequill.app.core.AppThemeMode
+import dev.treequill.app.core.ParsedOAuthRedirect
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.data.PlantingRecord
 import dev.treequill.app.ui.components.TreequillLogoMark
@@ -66,9 +67,9 @@ private enum class BottomTab(val id: String, val label: String) {
 @Composable
 fun TreequillAppRoot(
     container: AppContainer,
-    incomingOAuthCode: String?,
+    incomingOAuthRedirect: ParsedOAuthRedirect?,
     incomingAuthError: String? = null,
-    onConsumedOAuthCode: () -> Unit
+    onConsumedOAuth: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -78,26 +79,52 @@ fun TreequillAppRoot(
     var themeMode by remember { mutableStateOf(container.sessionStore.getThemeMode()) }
     var activeTab by remember { mutableStateOf(BottomTab.OVERVIEW) }
     var authErrorBanner by remember { mutableStateOf<String?>(null) }
+    var isExchangingOAuth by remember { mutableStateOf(false) }
+    var lastHandledOAuth by remember { mutableStateOf<ParsedOAuthRedirect?>(null) }
 
     var showRecordDialog by remember { mutableStateOf(false) }
     var editingRecord by remember { mutableStateOf<PlantingRecord?>(null) }
     var replantSource by remember { mutableStateOf<PlantingRecord?>(null) }
     var checkInTarget by remember { mutableStateOf<PlantingRecord?>(null) }
 
-    // Exchange OAuth PKCE code when returning from Google sign-in in Chrome Custom Tabs
-    LaunchedEffect(incomingOAuthCode, incomingAuthError) {
+    // Exchange OAuth PKCE code or implicit tokens without cancelling mid-flight on key reset
+    LaunchedEffect(incomingOAuthRedirect, incomingAuthError) {
         if (!incomingAuthError.isNullOrBlank()) {
             authErrorBanner = incomingAuthError
-            onConsumedOAuthCode()
+            isExchangingOAuth = false
+            onConsumedOAuth()
             return@LaunchedEffect
         }
-        val code = incomingOAuthCode ?: return@LaunchedEffect
-        onConsumedOAuthCode()
-        try {
-            container.supabaseClient.exchangeOAuthCode(code)
-            container.repository.refreshFromCloud(syncFirst = true)
-        } catch (ex: Throwable) {
-            authErrorBanner = SafeErrors.toAuthMessage(ex)
+        val redirect = incomingOAuthRedirect ?: run {
+            lastHandledOAuth = null
+            return@LaunchedEffect
+        }
+        if (lastHandledOAuth == redirect) return@LaunchedEffect
+        lastHandledOAuth = redirect
+        isExchangingOAuth = true
+        authErrorBanner = null
+        scope.launch {
+            try {
+                when (redirect) {
+                    is ParsedOAuthRedirect.AuthorizationCode -> {
+                        container.supabaseClient.exchangeOAuthCode(redirect.code)
+                    }
+                    is ParsedOAuthRedirect.ImplicitTokens -> {
+                        container.supabaseClient.completeImplicitOAuthSession(
+                            accessToken = redirect.accessToken,
+                            refreshToken = redirect.refreshToken,
+                            expiresInSec = redirect.expiresInSec
+                        )
+                    }
+                    else -> Unit
+                }
+                container.repository.refreshFromCloud(syncFirst = true)
+            } catch (ex: Throwable) {
+                authErrorBanner = SafeErrors.toAuthMessage(ex)
+            } finally {
+                isExchangingOAuth = false
+                onConsumedOAuth()
+            }
         }
     }
 
@@ -137,6 +164,7 @@ fun TreequillAppRoot(
             AuthScreen(
                 supabaseClient = container.supabaseClient,
                 initialError = authErrorBanner,
+                isCompletingExternalAuth = isExchangingOAuth,
                 onAuthenticated = {
                     authErrorBanner = null
                     scope.launch {

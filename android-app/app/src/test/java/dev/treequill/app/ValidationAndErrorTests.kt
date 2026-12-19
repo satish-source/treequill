@@ -1,6 +1,8 @@
 package dev.treequill.app
 
 import dev.treequill.app.core.BackendApiException
+import dev.treequill.app.core.OAuthRedirectParser
+import dev.treequill.app.core.ParsedOAuthRedirect
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.UserFacingException
 import dev.treequill.app.core.Validation
@@ -76,6 +78,13 @@ class ValidationAndErrorTests {
         assertTrue(authHostErr.contains("DNS failed"))
         assertFalse(authHostErr.contains("Planting changes"))
 
+        val auth401 = SafeErrors.toAuthMessage(BackendApiException("Invalid API key", statusCode = 401))
+        assertTrue(auth401.contains("401"))
+        assertFalse(auth401.contains("session expired"))
+
+        val pkceErr = SafeErrors.toAuthMessage(BackendApiException("PKCE_VERIFIER_MISSING: expired"))
+        assertTrue(pkceErr.contains("Continue with Google"))
+
         val clientMsg = SafeErrors.toSafeMessage(UserFacingException("Processed image still exceeds 5 MB upload limit."))
         assertEquals("Processed image still exceeds 5 MB upload limit.", clientMsg)
     }
@@ -98,5 +107,37 @@ class ValidationAndErrorTests {
             currentPeriodEnd = "2026-12-01T00:00:00Z"
         )
         assertEquals(PlanTier.FREE, resolveEffectivePlan(expiredPro, fixedNow))
+    }
+
+    @Test
+    fun parsesOAuthRedirectsAcrossCustomSchemeWebFallbackAndFragments() {
+        val codeRes = OAuthRedirectParser.parse("dev.treequill.app://auth/callback?code=abc-123")
+        assertEquals(ParsedOAuthRedirect.AuthorizationCode("abc-123"), codeRes)
+
+        val fallbackRes = OAuthRedirectParser.parse("https://treequill.pages.dev/?code=web-code-9")
+        assertEquals(ParsedOAuthRedirect.AuthorizationCode("web-code-9"), fallbackRes)
+
+        val implicitRes = OAuthRedirectParser.parse(
+            "dev.treequill.app://auth/callback#access_token=tok123&refresh_token=ref456&expires_in=3600"
+        )
+        assertEquals(
+            ParsedOAuthRedirect.ImplicitTokens("tok123", "ref456", 3600L),
+            implicitRes
+        )
+
+        val fragErr = OAuthRedirectParser.parse(
+            "dev.treequill.app://auth/callback#error=access_denied&error_description=User+denied+access"
+        )
+        assertTrue(fragErr is ParsedOAuthRedirect.Error)
+        assertTrue((fragErr as ParsedOAuthRedirect.Error).message.contains("User denied access"))
+
+        assertEquals(
+            ParsedOAuthRedirect.EmptyAuthCallback,
+            OAuthRedirectParser.parse("dev.treequill.app://auth/callback")
+        )
+        assertEquals(
+            ParsedOAuthRedirect.Ignored,
+            OAuthRedirectParser.parse("https://treequill.pages.dev/trees/neem")
+        )
     }
 }

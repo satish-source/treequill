@@ -226,8 +226,8 @@ class SupabaseClient(
 
     suspend fun exchangeOAuthCode(authCode: String): StoredAuthSession {
         val cfg = requireConfig()
-        val verifier = sessionStore.consumePkceVerifier()
-            ?: throw BackendApiException("Sign-in link expired. Tap Continue with Google to try again.")
+        val verifier = sessionStore.getPkceVerifier()
+            ?: throw BackendApiException("PKCE_VERIFIER_MISSING: Sign-in session expired on this device. Tap Continue with Google to try again.")
         val body = buildJsonObject {
             put("auth_code", authCode)
             put("code_verifier", verifier)
@@ -238,8 +238,44 @@ class SupabaseClient(
             .addHeader("Content-Type", "application/json")
             .post(body.toRequestBody(jsonMedia))
             .build()
-        val raw = executeRaw(req)
+        val raw = try {
+            executeRaw(req)
+        } catch (ex: BackendApiException) {
+            sessionStore.clearPkceVerifier()
+            throw ex
+        }
+        sessionStore.clearPkceVerifier()
         return parseAndPersistSession(raw)
+    }
+
+    suspend fun completeImplicitOAuthSession(
+        accessToken: String,
+        refreshToken: String?,
+        expiresInSec: Long?
+    ): StoredAuthSession {
+        val cfg = requireConfig()
+        val cleanRefresh = refreshToken?.takeIf { it.isNotBlank() }
+            ?: throw BackendApiException("Google sign-in returned an incomplete session. Tap Continue with Google to try again.")
+        val req = Request.Builder()
+            .url("${cfg.url}/auth/v1/user")
+            .addHeader("apikey", cfg.anonKey)
+            .addHeader("Authorization", "Bearer $accessToken")
+            .get()
+            .build()
+        val raw = executeRaw(req)
+        val user = json.decodeFromString<AuthUserDto>(raw)
+        val userId = user.id.ifBlank { throw BackendApiException("Missing user id") }
+        val nowSec = System.currentTimeMillis() / 1000L
+        val session = StoredAuthSession(
+            accessToken = accessToken,
+            refreshToken = cleanRefresh,
+            expiresAtEpochSec = nowSec + (expiresInSec ?: 3600L),
+            userId = userId,
+            email = user.email.orEmpty()
+        )
+        sessionStore.clearPkceVerifier()
+        sessionStore.saveSession(session)
+        return session
     }
 
     suspend fun signOut() {

@@ -50,6 +50,40 @@ object SafeErrors {
         if (isNetworkError(error)) {
             return "Network connection dropped before completing sign-in. Check Wi-Fi/mobile data and try again."
         }
+
+        val apiErr = error as? BackendApiException
+        val combined = listOfNotNull(error.message, apiErr?.details, apiErr?.code)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val lower = combined.lowercase()
+        val status = apiErr?.statusCode
+
+        if (
+            lower.contains("pkce_verifier_missing") ||
+            lower.contains("code verifier") ||
+            lower.contains("both auth code and code verifier")
+        ) {
+            return "Google sign-in session expired or did not match this device. Tap Continue with Google to try again."
+        }
+        if (lower.contains("signup_disabled") || lower.contains("signups not allowed")) {
+            return "New account signups are currently disabled in Supabase Auth settings."
+        }
+        if (lower.contains("email_address_invalid") || lower.contains("unable to validate email")) {
+            return "Supabase rejected that email address format. Check for typos and try again."
+        }
+        if (lower.contains("weak_password") || lower.contains("password should be at least")) {
+            return "Password does not meet Supabase security requirements."
+        }
+        if (lower.contains("database error saving new user")) {
+            return "Database update required. Run supabase/UPGRADE_DATABASE.sql in Supabase SQL Editor and retry."
+        }
+        if (status == 401 && !lower.contains("invalid login credentials") && !lower.contains("invalid_grant")) {
+            return "Supabase rejected sign-in credentials or the project anon key (HTTP 401)."
+        }
+        if (status == 403) {
+            return "Sign-in was blocked by Supabase permissions or email provider rules (HTTP 403)."
+        }
+
         return toSafeMessage(error)
     }
 

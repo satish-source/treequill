@@ -1,7 +1,6 @@
 package dev.treequill.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,11 +8,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.treequill.app.core.OAuthRedirectParser
+import dev.treequill.app.core.ParsedOAuthRedirect
 import dev.treequill.app.ui.TreequillAppRoot
 
 class MainActivity : ComponentActivity() {
 
-    private var pendingOAuthCode by mutableStateOf<String?>(null)
+    private var pendingOAuthRedirect by mutableStateOf<ParsedOAuthRedirect?>(null)
     private var incomingAuthError by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,10 +26,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             TreequillAppRoot(
                 container = container,
-                incomingOAuthCode = pendingOAuthCode,
+                incomingOAuthRedirect = pendingOAuthRedirect,
                 incomingAuthError = incomingAuthError,
-                onConsumedOAuthCode = {
-                    pendingOAuthCode = null
+                onConsumedOAuth = {
+                    pendingOAuthRedirect = null
                     incomingAuthError = null
                 }
             )
@@ -42,15 +43,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val data: Uri = intent?.data ?: return
-        if (data.scheme == "dev.treequill.app" && data.host == "auth") {
-            val code = data.getQueryParameter("code")
-            val error = data.getQueryParameter("error_description") ?: data.getQueryParameter("error")
-            if (!code.isNullOrBlank()) {
-                pendingOAuthCode = code
-            } else if (!error.isNullOrBlank()) {
-                incomingAuthError = "Google sign-in canceled or denied: $error"
+        val rawUri = intent?.data?.toString() ?: return
+        when (val parsed = OAuthRedirectParser.parse(rawUri)) {
+            is ParsedOAuthRedirect.AuthorizationCode,
+            is ParsedOAuthRedirect.ImplicitTokens -> {
+                pendingOAuthRedirect = parsed
+                incomingAuthError = null
             }
+            is ParsedOAuthRedirect.Error -> {
+                pendingOAuthRedirect = null
+                incomingAuthError = parsed.message
+            }
+            ParsedOAuthRedirect.EmptyAuthCallback -> {
+                pendingOAuthRedirect = null
+                incomingAuthError =
+                    "Google sign-in returned without an authorization code. Confirm dev.treequill.app://auth/callback is added to Supabase → Authentication → URL Configuration → Redirect URLs."
+            }
+            ParsedOAuthRedirect.Ignored -> Unit
         }
     }
 }

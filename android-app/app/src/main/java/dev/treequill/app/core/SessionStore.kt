@@ -80,6 +80,12 @@ class SessionStore(context: Context) {
         prefs.edit().putString(KEY_PKCE_VERIFIER, verifier).apply()
     }
 
+    fun getPkceVerifier(): String? = prefs.getString(KEY_PKCE_VERIFIER, null)
+
+    fun clearPkceVerifier() {
+        prefs.edit().remove(KEY_PKCE_VERIFIER).apply()
+    }
+
     fun consumePkceVerifier(): String? {
         val v = prefs.getString(KEY_PKCE_VERIFIER, null)
         prefs.edit().remove(KEY_PKCE_VERIFIER).apply()

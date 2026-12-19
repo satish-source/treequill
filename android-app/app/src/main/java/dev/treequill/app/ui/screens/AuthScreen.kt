@@ -27,10 +27,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,21 +42,27 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.treequill.app.core.Config
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.Validation
 import dev.treequill.app.data.SupabaseClient
 import dev.treequill.app.ui.components.TreequillLogoMark
 import dev.treequill.app.ui.theme.TreequillTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(
     supabaseClient: SupabaseClient?,
     initialError: String? = null,
+    isCompletingExternalAuth: Boolean = false,
     onAuthenticated: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
     var isSignupMode by remember { mutableStateOf(false) }
@@ -65,6 +73,34 @@ fun AuthScreen(
     var errorMsg by remember(initialError) { mutableStateOf(initialError) }
     var infoMsg by remember { mutableStateOf<String?>(null) }
     var needsVerification by remember { mutableStateOf(false) }
+    var awaitingGoogleReturn by remember { mutableStateOf(false) }
+
+    val latestCompleting by rememberUpdatedState(isCompletingExternalAuth)
+    val latestError by rememberUpdatedState(errorMsg)
+    val latestInfo by rememberUpdatedState(infoMsg)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingGoogleReturn) {
+                scope.launch {
+                    delay(750)
+                    if (awaitingGoogleReturn && !latestCompleting && latestError == null && latestInfo == null) {
+                        awaitingGoogleReturn = false
+                        errorMsg =
+                            "Google sign-in did not redirect back to the app. Confirm that dev.treequill.app://auth/callback is added to Supabase → Authentication → URL Configuration → Redirect URLs."
+                    } else if (!latestCompleting) {
+                        awaitingGoogleReturn = false
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val isBusy = busy || isCompletingExternalAuth
 
     var runtimeCfg by remember { mutableStateOf(Config.getSupabaseConfig(context)) }
     var showConfigEditor by remember { mutableStateOf(!runtimeCfg.isConfigured) }
@@ -154,17 +190,33 @@ fun AuthScreen(
                                 return@OutlinedButton
                             }
                             errorMsg = null
+                            infoMsg = null
                             try {
                                 val uri = supabaseClient.buildGoogleOAuthUrl()
+                                awaitingGoogleReturn = true
                                 CustomTabsIntent.Builder().build().launchUrl(context, uri)
                             } catch (ex: Throwable) {
+                                awaitingGoogleReturn = false
                                 errorMsg = SafeErrors.toAuthMessage(ex)
                             }
                         },
-                        enabled = !busy,
+                        enabled = !isBusy,
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text("Continue with Google")
+                        if (isCompletingExternalAuth) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Text("Completing Google sign-in...")
+                            }
+                        } else {
+                            Text("Continue with Google")
+                        }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -235,7 +287,7 @@ fun AuthScreen(
                                         }
                                     }
                                 },
-                                enabled = !busy
+                                enabled = !isBusy
                             ) {
                                 Text("Forgot password?")
                             }
@@ -340,7 +392,7 @@ fun AuthScreen(
                                 }
                             }
                         },
-                        enabled = !busy,
+                        enabled = !isBusy,
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         if (busy) {
