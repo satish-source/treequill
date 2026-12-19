@@ -97,7 +97,7 @@ fun TreequillAppRoot(
             container.supabaseClient.exchangeOAuthCode(code)
             container.repository.refreshFromCloud(syncFirst = true)
         } catch (ex: Throwable) {
-            authErrorBanner = SafeErrors.toSafeMessage(ex)
+            authErrorBanner = SafeErrors.toAuthMessage(ex)
         }
     }
 

@@ -72,6 +72,10 @@ class ValidationAndErrorTests {
         val netMsg = SafeErrors.toSafeMessage(UnknownHostException("zwszhsjlrqomclzpivzc.supabase.co"))
         assertTrue(netMsg.contains("Network unavailable"))
 
+        val authHostErr = SafeErrors.toAuthMessage(UnknownHostException("example.supabase.co"))
+        assertTrue(authHostErr.contains("DNS failed"))
+        assertFalse(authHostErr.contains("Planting changes"))
+
         val clientMsg = SafeErrors.toSafeMessage(UserFacingException("Processed image still exceeds 5 MB upload limit."))
         assertEquals("Processed image still exceeds 5 MB upload limit.", clientMsg)
     }

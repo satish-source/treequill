@@ -158,7 +158,7 @@ fun AuthScreen(
                                 val uri = supabaseClient.buildGoogleOAuthUrl()
                                 CustomTabsIntent.Builder().build().launchUrl(context, uri)
                             } catch (ex: Throwable) {
-                                errorMsg = SafeErrors.toSafeMessage(ex)
+                                errorMsg = SafeErrors.toAuthMessage(ex)
                             }
                         },
                         enabled = !busy,
@@ -229,7 +229,7 @@ fun AuthScreen(
                                             supabaseClient.sendPasswordReset(email)
                                             infoMsg = "Password reset link sent to ${email.trim()}."
                                         } catch (ex: Throwable) {
-                                            errorMsg = SafeErrors.toSafeMessage(ex)
+                                            errorMsg = SafeErrors.toAuthMessage(ex)
                                         } finally {
                                             busy = false
                                         }
@@ -261,7 +261,7 @@ fun AuthScreen(
                                                     needsVerification = false
                                                     errorMsg = null
                                                 } catch (ex: Throwable) {
-                                                    errorMsg = SafeErrors.toSafeMessage(ex)
+                                                    errorMsg = SafeErrors.toAuthMessage(ex)
                                                 } finally {
                                                     busy = false
                                                 }
@@ -330,7 +330,7 @@ fun AuthScreen(
                                         onAuthenticated()
                                     }
                                 } catch (ex: Throwable) {
-                                    val msg = SafeErrors.toSafeMessage(ex)
+                                    val msg = SafeErrors.toAuthMessage(ex)
                                     if (msg.contains("verify your email", ignoreCase = true)) {
                                         needsVerification = true
                                     }
@@ -344,11 +344,20 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Text(
+                                    if (isSignupMode) "Creating account..." else "Signing in...",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
                         } else {
                             Text(if (isSignupMode) "Create account" else "Sign in")
                         }

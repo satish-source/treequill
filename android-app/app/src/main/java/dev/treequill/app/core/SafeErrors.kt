@@ -33,10 +33,33 @@ object SafeErrors {
         return (error is IOException && error !is BackendApiException) || NETWORK_REGEX.containsMatchIn(msg)
     }
 
+    /**
+     * Auth-specific message mapper (never tells users "Planting changes stay saved on device" during login/signup).
+     */
+    fun toAuthMessage(error: Throwable?): String {
+        if (error == null) return "Could not sign in right now. Please try again."
+        if (error is SocketTimeoutException || error.message.orEmpty().contains("timed out", ignoreCase = true)) {
+            return "Server took too long to respond (timeout). Check your connection, try 'Continue with Google', or retry in a few seconds."
+        }
+        if (error is UnknownHostException || error.message.orEmpty().contains("Unable to resolve host", ignoreCase = true)) {
+            return "Could not reach Supabase server (DNS failed). Check Wi-Fi/mobile data or disable restrictive carrier DNS."
+        }
+        if (error is ConnectException || error is SSLException) {
+            return "Could not establish a secure connection to Supabase. Check your internet connection or VPN/firewall and retry."
+        }
+        if (isNetworkError(error)) {
+            return "Network connection dropped before completing sign-in. Check Wi-Fi/mobile data and try again."
+        }
+        return toSafeMessage(error)
+    }
+
     fun toSafeMessage(error: Throwable?): String {
         if (error == null) return "Something went wrong. Please try again."
         if (error is UserFacingException && !error.message.isNullOrBlank()) {
             return error.message!!
+        }
+        if (error is SocketTimeoutException) {
+            return "Connection timed out. Planting changes stay safely saved on this device until connected."
         }
         if (isNetworkError(error)) {
             return "Network unavailable. Planting changes stay safely saved on this device until connected."
@@ -118,7 +141,7 @@ object SafeErrors {
             return "Unsupported image format. Capture with camera or choose JPEG, PNG, or WebP."
         }
         if (lower.contains("row-level security") || code == "42501" || lower.contains("unauthorized") || statusStr == "403") {
-            if (lower.contains("storage") || lower.contains("bucket") || lower.contains("unauthorized") || statusStr == "403") {
+            if (lower.contains("storage") || lower.includesStorageHint() || statusStr == "403") {
                 return "Photo upload or record change was blocked by storage permissions. Make sure migration 0009 is applied."
             }
             return "Action blocked by account or plan permissions."
@@ -140,4 +163,7 @@ object SafeErrors {
             "Unable to complete the request right now. Please check your input and try again."
         }
     }
+
+    private fun String.includesStorageHint(): Boolean =
+        contains("bucket") || contains("unauthorized")
 }

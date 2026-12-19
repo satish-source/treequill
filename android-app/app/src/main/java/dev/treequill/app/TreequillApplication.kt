@@ -1,6 +1,8 @@
 package dev.treequill.app
 
 import android.app.Application
+import coil.ImageLoader
+import coil.ImageLoaderFactory
 import dev.treequill.app.core.NotificationHelper
 import dev.treequill.app.core.SessionStore
 import dev.treequill.app.data.SupabaseClient
@@ -14,7 +16,7 @@ class AppContainer(application: Application) {
     val repository = TreequillRepository(application, sessionStore, supabaseClient, localDb)
 }
 
-class TreequillApplication : Application() {
+class TreequillApplication : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
 
@@ -23,4 +25,10 @@ class TreequillApplication : Application() {
         NotificationHelper.ensureChannels(this)
         container = AppContainer(this)
     }
+
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .okHttpClient { container.supabaseClient.http }
+            .crossfade(true)
+            .build()
 }

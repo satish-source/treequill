@@ -16,7 +16,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -26,13 +25,19 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.dnsoverhttps.DnsOverHttps
 import java.io.File
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -56,10 +61,58 @@ class SupabaseClient(
     private val context: Context,
     private val sessionStore: SessionStore
 ) {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(45, TimeUnit.SECONDS)
+    /**
+     * Resolves hostnames via Cloudflare DoH -> Google DoH -> System DNS with IPv4 prioritized,
+     * preventing mobile carrier/ISP DNS blocks or IPv6 stalls on *.supabase.co endpoints.
+     */
+    private val resilientDns: Dns by lazy {
+        val bootstrapClient = OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .cache(null)
+            .build()
+
+        val cloudflareDoh = runCatching {
+            DnsOverHttps.Builder()
+                .client(bootstrapClient)
+                .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+                .bootstrapDnsHosts(
+                    InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1)),
+                    InetAddress.getByAddress(byteArrayOf(1, 0, 0, 1))
+                )
+                .includeIPv6(false)
+                .build()
+        }.getOrNull()
+
+        val googleDoh = runCatching {
+            DnsOverHttps.Builder()
+                .client(bootstrapClient)
+                .url("https://dns.google/dns-query".toHttpUrl())
+                .bootstrapDnsHosts(
+                    InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8)),
+                    InetAddress.getByAddress(byteArrayOf(8, 8, 4, 4))
+                )
+                .includeIPv6(false)
+                .build()
+        }.getOrNull()
+
+        Dns { hostname ->
+            val resolved = listOfNotNull(cloudflareDoh, googleDoh, Dns.SYSTEM)
+                .firstNotNullOfOrNull { resolver ->
+                    runCatching { resolver.lookup(hostname) }
+                        .getOrNull()
+                        ?.takeIf { it.isNotEmpty() }
+                }
+                ?: throw UnknownHostException("Unable to resolve $hostname")
+            resolved.sortedBy { if (it is Inet4Address) 0 else 1 }
+        }
+    }
+
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .dns(resilientDns)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
     val json = Json {
@@ -101,13 +154,14 @@ class SupabaseClient(
 
     suspend fun signUp(fullName: String, email: String, password: String): Boolean {
         val cfg = requireConfig()
+        val redirect = URLEncoder.encode("${cfg.siteUrl}/verify-email", "UTF-8")
         val body = buildJsonObject {
             put("email", email.trim())
             put("password", password)
             put("data", buildJsonObject { put("full_name", fullName.trim()) })
         }.toString()
         val req = Request.Builder()
-            .url("${cfg.url}/auth/v1/signup")
+            .url("${cfg.url}/auth/v1/signup?redirect_to=$redirect")
             .addHeader("apikey", cfg.anonKey)
             .addHeader("Content-Type", "application/json")
             .post(body.toRequestBody(jsonMedia))
