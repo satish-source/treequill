@@ -1,7 +1,10 @@
 package dev.treequill.app.ui.components
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -153,13 +157,47 @@ fun CameraCaptureDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = cameraError ?: "Waiting for camera permission...",
+                            text = cameraError ?: "Camera permission is required to capture planting proof.",
                             color = Color.White,
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Spacer(Modifier.height(16.dp))
-                        Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
-                            Text("Grant Camera Permission")
+                        if (!hasCameraPerm) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = { permLauncher.launch(Manifest.permission.CAMERA) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Allow Camera")
+                                }
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null)
+                                        )
+                                        runCatching { context.startActivity(intent) }
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Open Settings")
+                                }
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = { cameraError = null },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Retry Camera")
+                                }
+                                Button(
+                                    onClick = onDismiss,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Use Gallery Instead")
+                                }
+                            }
                         }
                     }
                 }
@@ -174,7 +212,7 @@ fun CameraCaptureDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Close, contentDescription = "Close camera", tint = Color.White)
                     }
                     Text(
@@ -182,7 +220,7 @@ fun CameraCaptureDialog(
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium
                     )
-                    IconButton(onClick = { useFrontCamera = !useFrontCamera }) {
+                    IconButton(onClick = { useFrontCamera = !useFrontCamera }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Outlined.Cameraswitch, contentDescription = "Flip camera", tint = Color.White)
                     }
                 }

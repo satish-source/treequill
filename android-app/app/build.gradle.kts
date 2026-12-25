@@ -51,6 +51,7 @@ val stripePortalUrl = resolveConfigValue("PUBLIC_STRIPE_PORTAL_URL")
 val razorpayEnabled = resolveConfigValue("PUBLIC_RAZORPAY_ENABLED").equals("true", ignoreCase = true)
 val razorpayProLink = resolveConfigValue("PUBLIC_RAZORPAY_PRO_LINK")
 val razorpayTeamLink = resolveConfigValue("PUBLIC_RAZORPAY_TEAM_LINK")
+val sentryDsn = resolveConfigValue("SENTRY_DSN")
 
 val keystorePath = resolveConfigValue("RELEASE_KEYSTORE_PATH")
 val keystorePassword = resolveConfigValue("RELEASE_KEYSTORE_PASSWORD")
@@ -70,8 +71,8 @@ android {
         applicationId = "dev.treequill.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.3.0"
+        versionCode = 8
+        versionName = "2.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", "\"${escapeBuildConfigString(supabaseUrl)}\"")
@@ -85,6 +86,7 @@ android {
         buildConfigField("boolean", "RAZORPAY_ENABLED", razorpayEnabled.toString())
         buildConfigField("String", "RAZORPAY_PRO_LINK", "\"${escapeBuildConfigString(razorpayProLink)}\"")
         buildConfigField("String", "RAZORPAY_TEAM_LINK", "\"${escapeBuildConfigString(razorpayTeamLink)}\"")
+        buildConfigField("String", "SENTRY_DSN", "\"${escapeBuildConfigString(sentryDsn)}\"")
     }
 
     signingConfigs {
@@ -166,7 +168,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.android.billingclient:billing-ktx:7.1.1")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

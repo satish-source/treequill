@@ -148,13 +148,17 @@ class PlayBillingManager(
         }
     }
 
-    fun launchSubscription(activity: Activity, productId: String) {
+    fun launchSubscription(
+        activity: Activity,
+        productId: String,
+        obfuscatedUserId: String? = null
+    ) {
         val offer = _state.value.offersByProductId[productId]
         if (!billingClient.isReady || offer == null) {
             onFeedback("Google Play product $productId is not configured in Play Console yet.")
             return
         }
-        val params = BillingFlowParams.newBuilder()
+        val paramsBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(
                     BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -163,8 +167,10 @@ class PlayBillingManager(
                         .build()
                 )
             )
-            .build()
-        val result = billingClient.launchBillingFlow(activity, params)
+        obfuscatedUserId?.trim()?.takeIf { it.isNotEmpty() }?.let { safeId ->
+            paramsBuilder.setObfuscatedAccountId(safeId.take(64))
+        }
+        val result = billingClient.launchBillingFlow(activity, paramsBuilder.build())
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             onFeedback("Could not open Play checkout: ${result.debugMessage}")
         }

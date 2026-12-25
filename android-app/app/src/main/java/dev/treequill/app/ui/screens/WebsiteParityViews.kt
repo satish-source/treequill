@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,6 +84,9 @@ import dev.treequill.app.data.TreequillRepository
 import dev.treequill.app.data.VerifiedCertificateDto
 import dev.treequill.app.data.VerifiedTreeDto
 import dev.treequill.app.data.WorkspaceUiState
+import dev.treequill.app.ui.components.EmptyStateCard
+import dev.treequill.app.ui.components.LoadingStateCard
+import dev.treequill.app.ui.components.OfflineNoticeCard
 import dev.treequill.app.ui.components.StatusPill
 import dev.treequill.app.ui.theme.TreequillColors
 import kotlinx.coroutines.CoroutineScope
@@ -145,18 +149,20 @@ fun LazyListScope.communityFeedAndLeaderboardItems(
 
     if (loading) {
         item {
-            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            LoadingStateCard(message = "Loading community journal & rankings...")
+        }
+    } else if (isOffline && feed.isEmpty() && leaderboard.isEmpty()) {
+        item {
+            OfflineNoticeCard(
+                title = "Community feed requires a connection",
+                subtitle = "Reconnect to view verified public growth stories and rankings."
+            )
         }
     } else if (feedMode == "feed") {
         val visibleFeed = if (feedFilter == "all") feed else feed.filter { it.eventType == feedFilter }
         if (visibleFeed.isEmpty()) {
             item {
-                EmptyParityCard(
-                    if (isOffline) "Connect online to view public community growth updates."
-                    else "No public growth updates match this filter yet."
-                )
+                EmptyParityCard("No public growth updates match this filter yet.")
             }
         } else {
             items(visibleFeed, key = { "${it.eventType}-${it.eventId}" }) { ev ->
@@ -550,7 +556,7 @@ fun TeamsAndOrgsPanel(
                             creatingOrg = true
                             scope.launch {
                                 try {
-                                    val id = repository.api.createOrganization(orgName, orgSlug, "#0B4D3E")
+                                    val id = repository.api.createOrganization(orgName, orgSlug, "#163020")
                                     orgName = ""
                                     orgSlug = ""
                                     onRefreshOrgs()
@@ -791,14 +797,14 @@ fun SponsorMarketplacePanel(
         }
 
         if (loading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else if (projects.isEmpty()) {
-            EmptyParityCard(
-                if (state.isOffline) "Connect online to browse active sponsor projects."
-                else "No active sponsor projects listed yet."
+            LoadingStateCard(message = "Loading sponsor partner projects...")
+        } else if (state.isOffline && projects.isEmpty()) {
+            OfflineNoticeCard(
+                title = "Sponsor catalog requires internet",
+                subtitle = "Reconnect to view partner nurseries and funded tree drives."
             )
+        } else if (projects.isEmpty()) {
+            EmptyParityCard("No active sponsor projects listed yet.")
         } else {
             projects.forEach { proj ->
                 val pct = (proj.fundedTrees.toFloat() / proj.targetTrees.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -1046,18 +1052,10 @@ private fun OrgStatTile(label: String, value: String, modifier: Modifier = Modif
 
 @Composable
 private fun EmptyParityCard(text: String) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(20.dp)
-        )
-    }
+    EmptyStateCard(
+        title = "Nothing to show yet",
+        subtitle = text
+    )
 }
 
 @Composable

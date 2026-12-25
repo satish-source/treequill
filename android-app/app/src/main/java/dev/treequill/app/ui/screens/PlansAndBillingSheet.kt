@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -222,12 +223,14 @@ fun PlansAndBillingDialog(
                         FilterChip(
                             selected = yearly,
                             onClick = { yearly = true },
-                            label = { Text("Yearly (Save ~27%)") }
+                            label = { Text("Yearly (Save ~27%)") },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                         FilterChip(
                             selected = !yearly,
                             onClick = { yearly = false },
-                            label = { Text("Monthly") }
+                            label = { Text("Monthly") },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -269,9 +272,9 @@ fun PlansAndBillingDialog(
                             Button(
                                 onClick = {
                                     val act = context.findActivity()
-                                    if (act != null) playManager.launchSubscription(act, proProductId)
+                                    if (act != null) playManager.launchSubscription(act, proProductId, uid)
                                 },
-                                modifier = Modifier.fillMaxWidth().height(46.dp)
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
                                 Text("Subscribe via Google Play (${playProOffer.formattedPrice})")
                             }
@@ -279,7 +282,7 @@ fun PlansAndBillingDialog(
                         if (rzpProUrl != null) {
                             OutlinedButton(
                                 onClick = { openExternalBillingUrl(context, rzpProUrl, onFeedback) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -289,7 +292,7 @@ fun PlansAndBillingDialog(
                         if (stripeProUrl != null) {
                             OutlinedButton(
                                 onClick = { openExternalBillingUrl(context, stripeProUrl, onFeedback) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -318,9 +321,9 @@ fun PlansAndBillingDialog(
                             Button(
                                 onClick = {
                                     val act = context.findActivity()
-                                    if (act != null) playManager.launchSubscription(act, teamProductId)
+                                    if (act != null) playManager.launchSubscription(act, teamProductId, uid)
                                 },
-                                modifier = Modifier.fillMaxWidth().height(46.dp)
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
                                 Text("Subscribe Team via Google Play (${playTeamOffer.formattedPrice})")
                             }
@@ -328,7 +331,7 @@ fun PlansAndBillingDialog(
                         if (rzpTeamUrl != null) {
                             OutlinedButton(
                                 onClick = { openExternalBillingUrl(context, rzpTeamUrl, onFeedback) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -338,7 +341,7 @@ fun PlansAndBillingDialog(
                         if (stripeTeamUrl != null) {
                             OutlinedButton(
                                 onClick = { openExternalBillingUrl(context, stripeTeamUrl, onFeedback) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -367,7 +370,7 @@ fun PlansAndBillingDialog(
                                 OutlinedButton(
                                     onClick = { playManager.restorePurchases() },
                                     enabled = !playState.isLoading,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -378,21 +381,38 @@ fun PlansAndBillingDialog(
                                         val pricingUrl = "${supabaseCfg.siteUrl.trimEnd('/')}/pricing"
                                         openExternalBillingUrl(context, pricingUrl, onFeedback)
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Web Pricing")
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    openExternalBillingUrl(
+                                        context,
+                                        "https://play.google.com/store/account/subscriptions",
+                                        onFeedback
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                Text("Manage or Cancel in Google Play")
+                            }
                             if (billingCfg.stripePortalUrl.isNotBlank()) {
                                 OutlinedButton(
                                     onClick = { openExternalBillingUrl(context, billingCfg.stripePortalUrl, onFeedback) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 ) {
-                                    Text("Manage or Cancel Subscription in Stripe Portal")
+                                    Text("Manage or Cancel in Stripe Portal")
                                 }
                             }
+                            Text(
+                                text = "Honest policy: Treequill never makes surprise charges. Subscriptions can be canceled anytime with 2 taps in Google Play or Stripe before renewal.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

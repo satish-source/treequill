@@ -26,6 +26,7 @@ jobs:
       PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
       PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
       PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN || vars.SENTRY_DSN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -82,4 +83,5 @@ jobs:
           path: |
             android-app/app/build/outputs/apk/release/app-release.apk
             android-app/app/build/outputs/bundle/release/app-release.aab
+            android-app/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error

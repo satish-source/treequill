@@ -3,9 +3,9 @@ package dev.treequill.app.data
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import dev.treequill.app.core.AuthSessionStorage
 import dev.treequill.app.core.BackendApiException
 import dev.treequill.app.core.Config
-import dev.treequill.app.core.SessionStore
 import dev.treequill.app.core.StoredAuthSession
 import dev.treequill.app.core.SupabaseRuntimeConfig
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +58,12 @@ private data class AuthTokenResponseDto(
 )
 
 class SupabaseClient(
-    private val context: Context,
-    private val sessionStore: SessionStore
+    private val context: Context?,
+    private val sessionStore: AuthSessionStorage,
+    private val configProvider: () -> SupabaseRuntimeConfig = {
+        Config.getSupabaseConfig(requireNotNull(context) { "Context or configProvider required" })
+    },
+    private val customDns: Dns? = null
 ) {
     /**
      * Resolves hostnames via Cloudflare DoH -> Google DoH -> System DNS with IPv4 prioritized,
@@ -110,12 +114,14 @@ class SupabaseClient(
         }
     }
 
-    val http: OkHttpClient = OkHttpClient.Builder()
-        .dns(resilientDns)
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
+    val http: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(customDns ?: resilientDns)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -127,7 +133,7 @@ class SupabaseClient(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private fun requireConfig(): SupabaseRuntimeConfig {
-        val cfg = Config.getSupabaseConfig(context)
+        val cfg = configProvider()
         if (!cfg.isConfigured) {
             throw BackendApiException("SUPABASE_NOT_CONFIGURED")
         }
@@ -273,7 +279,7 @@ class SupabaseClient(
             userId = userId,
             email = user.email.orEmpty()
         )
-        sessionStore.clearPkceVerifier()
+        sessionStore.consumePkceVerifier()
         sessionStore.saveSession(session)
         return session
     }
@@ -282,7 +288,7 @@ class SupabaseClient(
         val session = sessionStore.getSession()
         sessionStore.clearSession()
         if (session == null) return
-        val cfg = Config.getSupabaseConfig(context)
+        val cfg = configProvider()
         if (!cfg.isConfigured) return
         try {
             val req = Request.Builder()
@@ -776,7 +782,7 @@ class SupabaseClient(
                 name = orgObj["name"]?.jsonPrimitive?.contentOrNull ?: "Organization",
                 slug = orgObj["slug"]?.jsonPrimitive?.contentOrNull ?: "org",
                 description = orgObj["description"]?.jsonPrimitive?.contentOrNull,
-                brandColor = orgObj["brand_color"]?.jsonPrimitive?.contentOrNull ?: "#0B4D3E",
+                brandColor = orgObj["brand_color"]?.jsonPrimitive?.contentOrNull ?: "#163020",
                 seatLimit = orgObj["seat_limit"]?.jsonPrimitive?.intOrNull ?: 5,
                 myRole = obj["role"]?.jsonPrimitive?.contentOrNull ?: "member"
             )
@@ -808,7 +814,7 @@ class SupabaseClient(
         val body = buildJsonObject {
             put("name", name.trim())
             put("slug", cleanSlug)
-            put("brand_color", brandColor.trim().ifEmpty { "#0B4D3E" })
+            put("brand_color", brandColor.trim().ifEmpty { "#163020" })
         }.toString()
         val raw = authedPost(
             "/rest/v1/organizations?select=id",

@@ -144,6 +144,10 @@ Deno.serve(async (req) => {
     });
     const playData = (await playResp.json()) as {
       subscriptionState?: string;
+      externalAccountIdentifiers?: {
+        obfuscatedExternalAccountId?: string;
+        obfuscatedExternalProfileId?: string;
+      };
       lineItems?: Array<{
         productId?: string;
         expiryTime?: string;
@@ -156,6 +160,31 @@ Deno.serve(async (req) => {
       return jsonResponse(
         { error: playData.error?.message || 'Google Play purchase verification rejected' },
         400,
+        corsHeaders
+      );
+    }
+
+    const boundAccountId = playData.externalAccountIdentifiers?.obfuscatedExternalAccountId?.trim();
+    if (boundAccountId && boundAccountId !== userData.user.id) {
+      return jsonResponse(
+        { error: 'This Google Play subscription is bound to a different Treequill account.' },
+        403,
+        corsHeaders
+      );
+    }
+
+    const { data: existingTokenOwner } = await supabase
+      .from('subscriptions')
+      .select('user_id')
+      .eq('provider', 'google_play')
+      .eq('external_sub_id', purchaseToken)
+      .neq('user_id', userData.user.id)
+      .maybeSingle();
+
+    if (existingTokenOwner?.user_id) {
+      return jsonResponse(
+        { error: 'This Google Play purchase is already linked to another Treequill account.' },
+        409,
         corsHeaders
       );
     }

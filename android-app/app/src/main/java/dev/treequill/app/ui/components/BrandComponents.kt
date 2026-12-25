@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -140,8 +142,15 @@ fun PlanTierBadge(
 ) {
     val isProOrTeam = plan == PlanTier.PRO || plan == PlanTier.TEAM
     val bg = if (isProOrTeam) TreequillColors.ProGoldContainer else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (isProOrTeam) Color(0xFF7B5008) else MaterialTheme.colorScheme.onSurfaceVariant
-    val clickableModifier = if (onClick != null) modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onClick) else modifier
+    val fg = if (isProOrTeam) Color(0xFF6B4204) else MaterialTheme.colorScheme.onSurfaceVariant
+    val clickableModifier = if (onClick != null) {
+        modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+    } else {
+        modifier
+    }
 
     Surface(
         color = bg,
@@ -226,8 +235,8 @@ fun PlayStoreBottomNavBar(
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier
-                            .height(48.dp)
-                            .width(64.dp)
+                            .height(50.dp)
+                            .width(68.dp)
                             .shadow(6.dp, RoundedCornerShape(18.dp))
                     ) {
                         Column(
@@ -274,6 +283,7 @@ private fun NavDockSlot(
 
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
@@ -440,7 +450,8 @@ fun SyncStatusBanner(
                 OutlinedButton(
                     onClick = onSyncNow,
                     enabled = !isSyncing,
-                    colors = ButtonDefaults.outlinedButtonColors()
+                    colors = ButtonDefaults.outlinedButtonColors(),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     if (isSyncing) {
                         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)

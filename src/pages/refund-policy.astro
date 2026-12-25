@@ -7,19 +7,20 @@ import { formatPageTitle } from '@/lib/seo';
 
 <MarketingLayout
   title={formatPageTitle('Refund Policy')}
-  description="Treequill trial, cancellation, and refund rules for Pro, Team, and sponsorship orders."
+  description="Treequill trial, cancellation, and refund rules for Google Play, Stripe, and sponsorship orders."
   pathname="/refund-policy"
 >
   <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
     <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Refund Policy', href: '/refund-policy' }]} />
     <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Refund Policy</h1>
     <p>
-      Pro and Team subscriptions include a 14-day trial so you can evaluate every feature before being billed. You may cancel anytime in Billing via the Stripe Customer Portal.
+      Paid Pro and Team plans may be canceled anytime before renewal. Manage or cancel Android in-app purchases from Google Play Subscriptions,
+      or web subscriptions through the Stripe Customer Portal.
     </p>
     <p>
-      If you were charged unexpectedly within 14 days of a new billing cycle or experienced a billing error, email{' '}
+      For Google Play purchases, refunds are handled under Google Play's refund policy or by contacting{' '}
       <a href={`mailto:${siteConfig.emails.support}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.support}</a>{' '}
-      within 14 days for a full review and refund where applicable.
+      with your order ID. For web charges made within the past 14 days due to a billing error or unexpected renewal, contact support for a review and refund where applicable.
     </p>
     <p>
       Sponsor-a-tree contributions routed to verified partner nurseries are non-refundable once seedlings have been allocated or planted, except in cases of duplicate charges or verified partner cancellation.

@@ -53,11 +53,13 @@ class TreequillLocalDb(context: Context) :
 
     companion object {
         private const val DB_NAME = "treequill_offline_v2.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 4
 
         private const val TBL_WORKSPACE = "workspace_cache"
         private const val TBL_PENDING_PLANTINGS = "pending_plantings"
         private const val TBL_PENDING_CHECKINS = "pending_checkins"
+        private const val TBL_RECORD_DRAFTS = "record_drafts"
+        private const val TBL_CHECKIN_CACHE = "checkin_cache"
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -106,6 +108,25 @@ class TreequillLocalDb(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TBL_RECORD_DRAFTS (
+                user_id TEXT PRIMARY KEY,
+                draft_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TBL_CHECKIN_CACHE (
+                planting_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                checkins_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -114,6 +135,29 @@ class TreequillLocalDb(context: Context) :
             ensureColumn(db, TBL_PENDING_CHECKINS, "remote_checkin_id", "TEXT")
             ensureColumn(db, TBL_PENDING_CHECKINS, "photo_uploaded", "INTEGER NOT NULL DEFAULT 0")
             ensureColumn(db, TBL_PENDING_CHECKINS, "archive_done", "INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 3) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS $TBL_RECORD_DRAFTS (
+                    user_id TEXT PRIMARY KEY,
+                    draft_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+        if (oldVersion < 4) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS $TBL_CHECKIN_CACHE (
+                    planting_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    checkins_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
         }
     }
 
@@ -323,10 +367,68 @@ class TreequillLocalDb(context: Context) :
     }
 
     @Synchronized
+    fun saveRecordDraft(userId: String, draft: SavedPlantingFormDraft) {
+        val cv = ContentValues().apply {
+            put("user_id", userId)
+            put("draft_json", json.encodeToString(draft))
+            put("updated_at", java.time.Instant.now().toString())
+        }
+        writableDatabase.insertWithOnConflict(TBL_RECORD_DRAFTS, null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized
+    fun loadRecordDraft(userId: String): SavedPlantingFormDraft? {
+        readableDatabase.rawQuery(
+            "SELECT draft_json FROM $TBL_RECORD_DRAFTS WHERE user_id = ? LIMIT 1",
+            arrayOf(userId)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return try {
+                json.decodeFromString<SavedPlantingFormDraft>(cursor.getString(0))
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    @Synchronized
+    fun clearRecordDraft(userId: String) {
+        writableDatabase.delete(TBL_RECORD_DRAFTS, "user_id = ?", arrayOf(userId))
+    }
+
+    @Synchronized
+    fun saveCheckInsCache(userId: String, plantingId: String, checkIns: List<GrowthCheckInDto>) {
+        val cv = ContentValues().apply {
+            put("planting_id", plantingId)
+            put("user_id", userId)
+            put("checkins_json", json.encodeToString(checkIns))
+            put("updated_at", java.time.Instant.now().toString())
+        }
+        writableDatabase.insertWithOnConflict(TBL_CHECKIN_CACHE, null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized
+    fun loadCheckInsCache(userId: String, plantingId: String): List<GrowthCheckInDto> {
+        readableDatabase.rawQuery(
+            "SELECT checkins_json FROM $TBL_CHECKIN_CACHE WHERE user_id = ? AND planting_id = ? LIMIT 1",
+            arrayOf(userId, plantingId)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return emptyList()
+            return try {
+                json.decodeFromString<List<GrowthCheckInDto>>(cursor.getString(0))
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    @Synchronized
     fun clearUserCache(userId: String) {
         writableDatabase.delete(TBL_WORKSPACE, "user_id = ?", arrayOf(userId))
         writableDatabase.delete(TBL_PENDING_PLANTINGS, "user_id = ?", arrayOf(userId))
         writableDatabase.delete(TBL_PENDING_CHECKINS, "user_id = ?", arrayOf(userId))
+        writableDatabase.delete(TBL_RECORD_DRAFTS, "user_id = ?", arrayOf(userId))
+        writableDatabase.delete(TBL_CHECKIN_CACHE, "user_id = ?", arrayOf(userId))
     }
 }
 

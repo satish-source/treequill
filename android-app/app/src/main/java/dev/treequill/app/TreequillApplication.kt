@@ -3,6 +3,7 @@ package dev.treequill.app
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import dev.treequill.app.core.CrashReporter
 import dev.treequill.app.core.NotificationHelper
 import dev.treequill.app.core.SessionStore
 import dev.treequill.app.data.SupabaseClient
@@ -24,6 +25,7 @@ class TreequillApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         NotificationHelper.ensureChannels(this)
         container = AppContainer(this)
+        CrashReporter.install(this, container.supabaseClient.http)
     }
 
     override fun newImageLoader(): ImageLoader =

@@ -60,6 +60,7 @@ import dev.treequill.app.ui.components.PlayStoreBottomNavBar
 import dev.treequill.app.ui.components.TreequillLogoMark
 import dev.treequill.app.ui.screens.AuthScreen
 import dev.treequill.app.ui.screens.GrowthTimelineDialog
+import dev.treequill.app.ui.screens.OnboardingScreen
 import dev.treequill.app.ui.screens.OverviewScreen
 import dev.treequill.app.ui.screens.PlansAndBillingDialog
 import dev.treequill.app.ui.screens.PlantingsScreen
@@ -75,7 +76,7 @@ import kotlinx.coroutines.launch
 private enum class BottomTab(val id: String, val navLabel: String, val headerTitle: String) {
     HOME("home", "Home", "Treequill"),
     TREES("trees", "Trees", "My Forest"),
-    TOOLS("tools", "Pro Tools", "Pro Toolkit"),
+    TOOLS("tools", "Explore", "Explore & Field Kit"),
     PROFILE("profile", "Profile", "Impact Profile")
 }
 
@@ -93,6 +94,7 @@ fun TreequillAppRoot(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var themeMode by remember { mutableStateOf(container.sessionStore.getThemeMode()) }
+    var onboardingDone by remember { mutableStateOf(container.sessionStore.hasCompletedOnboarding()) }
     var activeTab by remember { mutableStateOf(BottomTab.HOME) }
     var proToolsSection by remember { mutableStateOf(ProToolsSection.TOOLKIT) }
     var treesMapMode by remember { mutableStateOf(false) }
@@ -196,6 +198,16 @@ fun TreequillAppRoot(
     }
 
     TreequillTheme(themeMode = themeMode) {
+        if (state.session == null && !onboardingDone) {
+            OnboardingScreen(
+                onFinished = {
+                    container.sessionStore.setOnboardingCompleted(true)
+                    onboardingDone = true
+                }
+            )
+            return@TreequillTheme
+        }
+
         if (state.session == null) {
             AuthScreen(
                 supabaseClient = container.supabaseClient,
@@ -377,6 +389,13 @@ fun TreequillAppRoot(
                                 snackbarHostState.showSnackbar("Synced $count item(s).")
                             }
                         },
+                        onOpenRecordPlanting = {
+                            editingRecord = null
+                            replantSource = null
+                            prefillSpeciesId = null
+                            prefillCoord = null
+                            showRecordDialog = true
+                        },
                         onEditPlanting = { rec ->
                             editingRecord = rec
                             replantSource = null
@@ -453,6 +472,7 @@ fun TreequillAppRoot(
                 repository = container.repository,
                 plan = state.effectivePlan,
                 speciesList = state.species,
+                recentPlantings = state.allPlantings,
                 editingRecord = editingRecord,
                 replantFromRecord = replantSource,
                 initialSpeciesId = prefillSpeciesId,

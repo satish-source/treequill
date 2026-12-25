@@ -288,6 +288,27 @@ data class PlantingDraftPayload(
 )
 
 @Serializable
+data class SavedPlantingFormDraft(
+    val speciesId: String = "",
+    val useCustomSpecies: Boolean = false,
+    val customSpeciesName: String = "",
+    val treesCountText: String = "1",
+    val plantingDate: String = "",
+    val latitudeText: String = "",
+    val longitudeText: String = "",
+    val locationName: String = "",
+    val notes: String = "",
+    val condition: PlantCondition = PlantCondition.SAPLING,
+    val purpose: PlantUse = PlantUse.SHADE_COOLING,
+    val protection: ProtectionType = ProtectionType.NONE,
+    val isPublic: Boolean = false,
+    val scheduleReminder: Boolean = true,
+    val reminderDays: Int = 30,
+    val localPhotoPath: String? = null,
+    val localPhotoSizeBytes: Int = 0
+)
+
+@Serializable
 data class CheckInDraftPayload(
     val checkedAt: String,
     val status: CheckInStatus,

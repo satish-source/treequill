@@ -33,11 +33,21 @@ enum class AppThemeMode(val storedValue: String) {
     }
 }
 
+interface AuthSessionStorage {
+    fun getSession(): StoredAuthSession?
+    fun saveSession(session: StoredAuthSession)
+    fun clearSession()
+    fun savePkceVerifier(verifier: String)
+    fun getPkceVerifier(): String?
+    fun clearPkceVerifier()
+    fun consumePkceVerifier(): String?
+}
+
 /**
  * Persists Supabase tokens encrypted with an AES-256-GCM key backed by AndroidKeyStore,
  * plus PKCE verifier state for OAuth sign-in via Chrome Custom Tabs.
  */
-class SessionStore(context: Context) {
+class SessionStore(context: Context) : AuthSessionStorage {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -47,12 +57,13 @@ class SessionStore(context: Context) {
         private const val KEY_SESSION_CIPHERTEXT = "session_v1"
         private const val KEY_PKCE_VERIFIER = "pkce_verifier"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed_v1"
         private const val KEY_RECOVERY_NOTICE = "session_recovery_notice"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     }
 
     @Synchronized
-    fun getSession(): StoredAuthSession? {
+    override fun getSession(): StoredAuthSession? {
         val encoded = prefs.getString(KEY_SESSION_CIPHERTEXT, null)
         if (encoded.isNullOrBlank()) return null
         return try {
@@ -70,7 +81,7 @@ class SessionStore(context: Context) {
     }
 
     @Synchronized
-    fun saveSession(session: StoredAuthSession) {
+    override fun saveSession(session: StoredAuthSession) {
         val raw = json.encodeToString(session)
         val encrypted = encrypt(raw)
         prefs.edit()
@@ -96,24 +107,24 @@ class SessionStore(context: Context) {
     }
 
     @Synchronized
-    fun clearSession() {
+    override fun clearSession() {
         prefs.edit()
             .remove(KEY_SESSION_CIPHERTEXT)
             .remove(KEY_PKCE_VERIFIER)
             .apply()
     }
 
-    fun savePkceVerifier(verifier: String) {
+    override fun savePkceVerifier(verifier: String) {
         prefs.edit().putString(KEY_PKCE_VERIFIER, verifier).apply()
     }
 
-    fun getPkceVerifier(): String? = prefs.getString(KEY_PKCE_VERIFIER, null)
+    override fun getPkceVerifier(): String? = prefs.getString(KEY_PKCE_VERIFIER, null)
 
-    fun clearPkceVerifier() {
+    override fun clearPkceVerifier() {
         prefs.edit().remove(KEY_PKCE_VERIFIER).apply()
     }
 
-    fun consumePkceVerifier(): String? {
+    override fun consumePkceVerifier(): String? {
         val v = prefs.getString(KEY_PKCE_VERIFIER, null)
         prefs.edit().remove(KEY_PKCE_VERIFIER).apply()
         return v
@@ -123,6 +134,12 @@ class SessionStore(context: Context) {
 
     fun setThemeMode(mode: AppThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.storedValue).apply()
+    }
+
+    fun hasCompletedOnboarding(): Boolean = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
+
+    fun setOnboardingCompleted(completed: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
     }
 
     private fun getOrCreateKey(): SecretKey {

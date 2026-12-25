@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const siteUrl = Deno.env.get('PUBLIC_SITE_URL') || 'https://treequill.com';
+  const siteUrl = Deno.env.get('PUBLIC_SITE_URL') || 'https://treequill.pages.dev';
   const adminClient = createClient(supabaseUrl, serviceKey);
 
   const { data: dueList, error } = await adminClient.rpc('claim_due_reminders', { p_limit: 50 });

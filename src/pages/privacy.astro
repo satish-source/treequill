@@ -7,28 +7,51 @@ import { formatPageTitle } from '@/lib/seo';
 
 <MarketingLayout
   title={formatPageTitle('Privacy Policy')}
-  description="How Treequill collects, stores, secures, exports, and deletes your planting and account data."
+  description="How Treequill collects, stores, secures, exports, and deletes your planting and account data across web and Android."
   pathname="/privacy"
 >
   <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm leading-relaxed text-[var(--text-secondary)]">
     <Breadcrumbs items={[{ name: 'Home', href: '/' }, { name: 'Privacy Policy', href: '/privacy' }]} />
     <h1 class="font-serif-display text-4xl font-bold text-[var(--text-primary)]">Privacy Policy</h1>
-    <p>Last updated: [REPLACE: Date]</p>
+    <p>Effective date: December 25, 2026</p>
     <p>
-      Data Controller: [REPLACE: Your Full Name or Legal Business Name & Mailing Address]. Privacy inquiries:{' '}
-      <a href={`mailto:${siteConfig.emails.privacy}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.privacy}</a>.
+      Operator &amp; Data Controller: Treequill Project (dev.treequill.app). Privacy &amp; data requests:{' '}
+      <a href={`mailto:${siteConfig.emails.privacy}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.privacy}</a>{' '}
+      or <a href={`mailto:${siteConfig.emails.support}`} class="underline text-[var(--text-primary)]">{siteConfig.emails.support}</a>.
     </p>
-    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">1. Data we store</h2>
+
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">1. Information we collect</h2>
     <p>
-      We store the account email, profile name, planting records (species, counts, coordinates, notes), growth check-ins, reminders, and photos you explicitly submit.
+      We store only what is needed to run your Treequill account: your account email, display name/username,
+      planting records (species, counts, planting site coordinates you submit, notes), growth check-ins, reminder schedules,
+      and planting proof photos you choose to upload.
     </p>
-    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">2. Photo privacy & RLS isolation</h2>
+
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">2. Android permissions &amp; on-device storage</h2>
+    <ul class="list-disc pl-5 space-y-1">
+      <li><strong>Camera:</strong> Used only when you tap to capture a tree planting or growth proof photo.</li>
+      <li><strong>Precise &amp; Approximate Location:</strong> Requested only when you capture or edit a planting site's map coordinates. Coordinates are hidden from public Community Feeds.</li>
+      <li><strong>Notifications:</strong> Requested only if you enable local care &amp; watering reminders.</li>
+      <li><strong>Local offline queue:</strong> Unsynced drafts, photos, and encrypted login tokens (secured with AndroidKeyStore AES-256-GCM) are stored on your device until synced or signed out.</li>
+    </ul>
+
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">3. EXIF stripping, RLS isolation &amp; diagnostics</h2>
     <p>
-      Uploaded planting photos are re-encoded in your browser to strip EXIF metadata before upload. Database rows are protected by PostgreSQL Row Level Security so only you (and organization teammates you join) can access private records.
+      Uploaded planting photos are re-encoded on your device before upload to strip camera EXIF metadata (including embedded camera GPS tags).
+      All database rows are protected by PostgreSQL Row Level Security so only you (and organization teammates you join) can access private records.
+      Any crash diagnostics captured by the Android app redact email addresses, auth tokens, and coordinates before storage.
     </p>
-    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">3. Export & deletion rights</h2>
+
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">4. Subscriptions &amp; third-party processors</h2>
     <p>
-      You can export a complete JSON archive of your data or permanently delete your account and stored photos directly inside Account Settings.
+      Data hosting and authentication are provided by Supabase; Android app billing is processed by Google Play Billing;
+      web payments are processed by Stripe or Razorpay. We never sell personal data or display third-party ads.
+    </p>
+
+    <h2 class="font-serif-display text-xl font-bold text-[var(--text-primary)]">5. Export &amp; permanent deletion rights</h2>
+    <p>
+      You can export a complete JSON, CSV, or GeoJSON archive of your data, or permanently delete your account and all uploaded photos at any time
+      from Account Settings in the Android app or web dashboard. Once deleted, your auth user, planting records, and stored proof photos are permanently purged.
     </p>
   </article>
 </MarketingLayout>

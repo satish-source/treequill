@@ -4,11 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,16 +21,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +53,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.treequill.app.core.CareCheckInHelper
+import dev.treequill.app.core.CareUrgency
 import dev.treequill.app.core.WebsiteContentCatalog
 import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.PlantCondition
@@ -57,6 +63,9 @@ import dev.treequill.app.data.ProfileDto
 import dev.treequill.app.data.SiteStatus
 import dev.treequill.app.data.UserAnalyticsDto
 import dev.treequill.app.data.WorkspaceUiState
+import dev.treequill.app.ui.components.EmptyStateCard
+import dev.treequill.app.ui.components.ErrorRetryCard
+import dev.treequill.app.ui.components.LoadingStateCard
 import dev.treequill.app.ui.components.MetricCard
 import dev.treequill.app.ui.components.PlanTierBadge
 import dev.treequill.app.ui.components.PlantingPhotoThumbnails
@@ -94,6 +103,14 @@ fun OverviewScreen(
         ?: profile?.username
         ?: state.session?.email?.substringBefore("@")
         ?: "Planter"
+    val streakWeeks = profile?.streakWeeks ?: 0
+
+    val careTasks = remember(state.allPlantings, state.reminders) {
+        CareCheckInHelper.buildTodayCareTasks(state.allPlantings, state.reminders)
+    }
+    val celebrationText = remember(acceptedTrees, streakWeeks) {
+        CareCheckInHelper.milestoneCelebration(acceptedTrees, streakWeeks)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -155,9 +172,9 @@ fun OverviewScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "Photo-verified living trees",
+                                text = "Photo-verified living trees • Survival $survivalLabel",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.8f)
+                                color = Color.White.copy(alpha = 0.85f)
                             )
                         }
 
@@ -177,7 +194,7 @@ fun OverviewScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "${profile?.streakWeeks ?: 0} wk streak",
+                                    text = "$streakWeeks wk streak",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White
                                 )
@@ -192,18 +209,18 @@ fun OverviewScreen(
                                 containerColor = Color.White,
                                 contentColor = TreequillColors.ForestDark
                             ),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            modifier = Modifier.weight(1f).height(52.dp)
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Record tree", fontWeight = FontWeight.Bold)
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Record planting", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onRefresh,
                             enabled = !state.isLoading,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            modifier = Modifier.height(44.dp)
+                            modifier = Modifier.height(52.dp)
                         ) {
                             Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
@@ -214,104 +231,13 @@ fun OverviewScreen(
             }
         }
 
-        // Quick Explore & Website Parity Shortcut Strip
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    QuickActionPill(
-                        label = "Sites Map",
-                        icon = Icons.Outlined.Map,
-                        onClick = onOpenTreesMap
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Community",
-                        icon = Icons.Outlined.Leaderboard,
-                        onClick = { onOpenProSection(ProToolsSection.COMMUNITY) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Teams",
-                        icon = Icons.Outlined.Groups,
-                        onClick = { onOpenProSection(ProToolsSection.TEAMS) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Verify QR",
-                        icon = Icons.Outlined.QrCodeScanner,
-                        onClick = { onOpenProSection(ProToolsSection.VERIFY) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Guides & 5-Yr",
-                        icon = Icons.Outlined.MenuBook,
-                        onClick = { onOpenProSection(ProToolsSection.GUIDES) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Sponsor",
-                        icon = Icons.Outlined.VolunteerActivism,
-                        onClick = { onOpenProSection(ProToolsSection.SPONSOR) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Pro Kit",
-                        icon = Icons.Outlined.AutoAwesome,
-                        onClick = { onOpenProSection(ProToolsSection.TOOLKIT) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Certificates",
-                        icon = Icons.Outlined.PictureAsPdf,
-                        onClick = { onOpenProSection(ProToolsSection.CERTIFICATES) }
-                    )
-                }
-                item {
-                    QuickActionPill(
-                        label = "Reminders (${state.reminders.size})",
-                        icon = Icons.Outlined.NotificationsActive,
-                        onClick = { onOpenProSection(ProToolsSection.CARE) }
-                    )
-                }
+        if (state.isLoading && state.allPlantings.isEmpty() && state.profile == null) {
+            item {
+                LoadingStateCard(message = "Loading your trees & care schedule...")
             }
         }
 
-        // Daily Nature Stewardship Reflection
-        item {
-            val morals = WebsiteContentCatalog.natureMoralThoughts
-            val dayIdx = (java.time.LocalDate.now().dayOfYear) % morals.size
-            val dailyMoral = morals[dayIdx]
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "NATURE THOUGHT • ${dailyMoral.theme.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = "“${dailyMoral.quote}”",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = dailyMoral.reflection,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
+        // Sync & Error status
         item {
             SyncStatusBanner(
                 isOffline = state.isOffline,
@@ -321,21 +247,11 @@ fun OverviewScreen(
             )
         }
 
-        // Crisp 2x2 Metrics Grid
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                MetricCard(
-                    title = "Verified Sites",
-                    value = (analytics?.totalRecords ?: 0).toString(),
-                    subtitle = "Survival: $survivalLabel",
-                    highlightWarning = if (unverifiedTrees > 0) "$unverifiedTrees unverified" else null,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCard(
-                    title = "Est. Annual CO₂",
-                    value = co2Label,
-                    subtitle = "${analytics?.uniqueSpecies ?: 0} unique species",
-                    modifier = Modifier.weight(1f)
+        if (!state.errorMessage.isNullOrBlank()) {
+            item {
+                ErrorRetryCard(
+                    message = state.errorMessage,
+                    onRetry = onRefresh
                 )
             }
         }
@@ -356,17 +272,215 @@ fun OverviewScreen(
             }
         }
 
-        if (!state.errorMessage.isNullOrBlank()) {
+        // Duolingo-inspired Streak & Milestone Celebration
+        if (celebrationText != null) {
             item {
-                Card(
+                Surface(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+                    color = TreequillColors.ProGoldContainer,
+                    border = BorderStroke(1.dp, TreequillColors.ProGold.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.EmojiEvents,
+                            contentDescription = null,
+                            tint = Color(0xFF7B5008),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = celebrationText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF6B4204),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Planta-inspired "What needs care today" Section
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (careTasks.isEmpty()) Icons.Outlined.CheckCircle else Icons.Outlined.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (careTasks.isEmpty()) "Today's check-ins" else "What needs care today (${careTasks.size})",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        TextButton(
+                            onClick = { onOpenProSection(ProToolsSection.CARE) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("All (${state.reminders.size})")
+                        }
+                    }
+
+                    if (careTasks.isEmpty()) {
+                        Text(
+                            text = if (state.allPlantings.isEmpty()) {
+                                "Record your first planting to get automatic watering & survival check-ins."
+                            } else {
+                                "All trees are caught up for today! Keep your $streakWeeks-week care streak alive."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        careTasks.forEach { task ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            StatusPill(
+                                                label = when (task.urgency) {
+                                                    CareUrgency.OVERDUE -> "Overdue"
+                                                    CareUrgency.DUE_TODAY -> "Due today"
+                                                    CareUrgency.SUGGESTED_CHECKIN -> "Check-in"
+                                                },
+                                                containerColor = when (task.urgency) {
+                                                    CareUrgency.OVERDUE -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                                                    CareUrgency.DUE_TODAY -> TreequillColors.BarkAmber.copy(alpha = 0.18f)
+                                                    CareUrgency.SUGGESTED_CHECKIN -> MaterialTheme.colorScheme.primaryContainer
+                                                },
+                                                contentColor = when (task.urgency) {
+                                                    CareUrgency.OVERDUE -> MaterialTheme.colorScheme.error
+                                                    CareUrgency.DUE_TODAY -> MaterialTheme.colorScheme.tertiary
+                                                    CareUrgency.SUGGESTED_CHECKIN -> MaterialTheme.colorScheme.primary
+                                                }
+                                            )
+                                        }
+                                        Text(task.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = task.reason,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = {
+                                            val linked = task.plantingRecord
+                                            if (linked != null) {
+                                                onOpenPlantingDetail(linked)
+                                            } else {
+                                                onOpenProSection(ProToolsSection.CARE)
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(if (task.plantingRecord != null) "Check in" else "View")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Focused Shortcuts Strip (>= 48dp targets)
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    QuickActionPill("Sites Map", Icons.Outlined.Map, onOpenTreesMap)
+                }
+                item {
+                    QuickActionPill("Community", Icons.Outlined.Leaderboard) { onOpenProSection(ProToolsSection.COMMUNITY) }
+                }
+                item {
+                    QuickActionPill("Teams", Icons.Outlined.Groups) { onOpenProSection(ProToolsSection.TEAMS) }
+                }
+                item {
+                    QuickActionPill("Verify QR", Icons.Outlined.QrCodeScanner) { onOpenProSection(ProToolsSection.VERIFY) }
+                }
+                item {
+                    QuickActionPill("Guides", Icons.Outlined.MenuBook) { onOpenProSection(ProToolsSection.GUIDES) }
+                }
+                item {
+                    QuickActionPill("Sponsor", Icons.Outlined.VolunteerActivism) { onOpenProSection(ProToolsSection.SPONSOR) }
+                }
+                item {
+                    QuickActionPill("Field Kit", Icons.Outlined.AutoAwesome) { onOpenProSection(ProToolsSection.TOOLKIT) }
+                }
+            }
+        }
+
+        // Metrics Grid
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                MetricCard(
+                    title = "Verified Sites",
+                    value = (analytics?.totalRecords ?: 0).toString(),
+                    subtitle = "Survival: $survivalLabel",
+                    highlightWarning = if (unverifiedTrees > 0) "$unverifiedTrees unverified" else null,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricCard(
+                    title = "Est. Annual CO₂",
+                    value = co2Label,
+                    subtitle = "${analytics?.uniqueSpecies ?: 0} unique species",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Daily Nature Stewardship Reflection
+        item {
+            val morals = WebsiteContentCatalog.natureMoralThoughts
+            val dayIdx = (java.time.LocalDate.now().dayOfYear) % morals.size
+            val dailyMoral = morals[dayIdx]
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = state.errorMessage,
-                        color = MaterialTheme.colorScheme.error,
+                        text = "NATURE THOUGHT • ${dailyMoral.theme.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(text = "“${dailyMoral.quote}”", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = dailyMoral.reflection,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -380,7 +494,10 @@ fun OverviewScreen(
             ) {
                 Text("Recent plantings", style = MaterialTheme.typography.titleLarge)
                 if (state.allPlantings.isNotEmpty()) {
-                    TextButton(onClick = onOpenTreesTab) {
+                    TextButton(
+                        onClick = onOpenTreesTab,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("All (${state.allPlantings.size})")
                     }
                 }
@@ -388,32 +505,15 @@ fun OverviewScreen(
         }
 
         val recent = state.allPlantings.take(6)
-        if (recent.isEmpty()) {
+        if (recent.isEmpty() && !state.isLoading) {
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Verified,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Text("Start your living forest", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Tap Plant below, snap a proof photo at the site, and Treequill verifies your trees and tracks growth over time.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                EmptyStateCard(
+                    title = "Start your living forest",
+                    subtitle = "Tap Record planting, snap a proof photo at the site, and Treequill verifies your trees and tracks growth over time.",
+                    icon = Icons.Outlined.Park,
+                    actionLabel = "Record first planting",
+                    onAction = onOpenRecordPlanting
+                )
             }
         } else {
             items(recent, key = { it.id }) { item ->
@@ -439,10 +539,11 @@ private fun QuickActionPill(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -450,7 +551,7 @@ private fun QuickActionPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(18.dp)
             )
             Text(text = label, style = MaterialTheme.typography.labelMedium)
         }
@@ -487,13 +588,13 @@ private fun OverviewPlantingCard(
                 when {
                     record.isPendingSync -> StatusPill(
                         label = "Pending sync",
-                        containerColor = TreequillColors.BarkAmber.copy(alpha = 0.16f),
-                        contentColor = TreequillColors.BarkAmber
+                        containerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
+                        contentColor = MaterialTheme.colorScheme.tertiary
                     )
                     record.plantingPhotos.isNotEmpty() -> StatusPill(
                         label = "Photo verified",
-                        containerColor = TreequillColors.ForestAccent.copy(alpha = 0.15f),
-                        contentColor = MaterialTheme.colorScheme.secondary
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primary
                     )
                     else -> StatusPill(
                         label = "No photo • 0 planted",

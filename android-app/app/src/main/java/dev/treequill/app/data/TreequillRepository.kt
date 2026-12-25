@@ -148,6 +148,46 @@ class TreequillRepository(
         return localDb.listPendingPlantings(uid).size + localDb.listPendingCheckIns(uid).size
     }
 
+    fun loadPlantingFormDraft(): SavedPlantingFormDraft? {
+        val uid = sessionStore.getSession()?.userId ?: return null
+        return localDb.loadRecordDraft(uid)
+    }
+
+    fun savePlantingFormDraft(draft: SavedPlantingFormDraft) {
+        val uid = sessionStore.getSession()?.userId ?: return
+        localDb.saveRecordDraft(uid, draft)
+    }
+
+    fun clearPlantingFormDraft(deletePhoto: Boolean = false) {
+        val uid = sessionStore.getSession()?.userId ?: return
+        if (deletePhoto) {
+            localDb.loadRecordDraft(uid)?.localPhotoPath?.let { path ->
+                runCatching { File(path).delete() }
+            }
+        }
+        localDb.clearRecordDraft(uid)
+    }
+
+    fun listPendingCheckInsForPlanting(plantingId: String): List<PendingCheckInEntity> {
+        val uid = sessionStore.getSession()?.userId ?: return emptyList()
+        return localDb.listPendingCheckIns(uid).filter { it.plantingId == plantingId }
+    }
+
+    fun loadCachedCheckIns(plantingId: String): List<GrowthCheckInDto> {
+        val uid = sessionStore.getSession()?.userId ?: return emptyList()
+        return localDb.loadCheckInsCache(uid, plantingId)
+    }
+
+    suspend fun fetchCheckInsWithCache(plantingId: String): List<GrowthCheckInDto> {
+        val uid = sessionStore.getSession()?.userId ?: return emptyList()
+        if (plantingId.startsWith("pending-") || !isNetworkConnected()) {
+            return localDb.loadCheckInsCache(uid, plantingId)
+        }
+        val remote = api.fetchCheckIns(plantingId)
+        localDb.saveCheckInsCache(uid, plantingId, remote)
+        return remote
+    }
+
     fun refreshLocalSnapshotOnly() {
         val sess = sessionStore.getSession()
         _state.update { it.copy(session = sess) }

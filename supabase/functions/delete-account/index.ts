@@ -1,6 +1,45 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildCorsHeaders, jsonResponse } from '../_shared/cors.ts';
 
+async function collectBucketPathsRecursive(
+  adminClient: ReturnType<typeof createClient>,
+  bucket: string,
+  prefix: string
+): Promise<string[]> {
+  const paths: string[] = [];
+  const queue: string[] = [prefix];
+
+  while (queue.length > 0) {
+    const currentPrefix = queue.shift()!;
+    let offset = 0;
+    const pageSize = 1000;
+
+    while (true) {
+      const { data, error } = await adminClient.storage
+        .from(bucket)
+        .list(currentPrefix, { limit: pageSize, offset });
+
+      if (error || !data || data.length === 0) break;
+
+      for (const entry of data) {
+        if (!entry.name || entry.name === '.emptyFolderPlaceholder') continue;
+        const fullPath = `${currentPrefix}/${entry.name}`;
+        // Supabase Storage returns id === null for virtual folder entries inside a prefix
+        if (entry.id === null) {
+          queue.push(fullPath);
+        } else {
+          paths.push(fullPath);
+        }
+      }
+
+      if (data.length < pageSize) break;
+      offset += pageSize;
+    }
+  }
+
+  return paths;
+}
+
 Deno.serve(async (req) => {
   const cors = buildCorsHeaders(req.headers.get('origin'));
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -25,11 +64,11 @@ Deno.serve(async (req) => {
     const uid = userData.user.id;
     const adminClient = createClient(supabaseUrl, serviceKey);
 
-    // Purge user's storage files before deleting auth user
-    const { data: files } = await adminClient.storage.from('planting-photos').list(uid, { limit: 1000 });
-    if (files && files.length > 0) {
-      const paths = files.map((f) => `${uid}/${f.name}`);
-      await adminClient.storage.from('planting-photos').remove(paths);
+    // Recursively purge user's storage files across ${uid}/${plantingId}/${file} subfolders
+    const objectPaths = await collectBucketPathsRecursive(adminClient, 'planting-photos', uid);
+    for (let i = 0; i < objectPaths.length; i += 100) {
+      const batch = objectPaths.slice(i, i + 100);
+      await adminClient.storage.from('planting-photos').remove(batch);
     }
 
     const { error: deleteErr } = await adminClient.auth.admin.deleteUser(uid);

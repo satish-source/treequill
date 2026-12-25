@@ -17,10 +17,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
@@ -31,12 +36,17 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
@@ -53,6 +63,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,6 +73,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,20 +91,33 @@ import androidx.compose.ui.unit.dp
 import dev.treequill.app.BuildConfig
 import dev.treequill.app.core.AppThemeMode
 import dev.treequill.app.core.Config
+import dev.treequill.app.core.CrashReporter
 import dev.treequill.app.core.PdfAndExportHelper
 import dev.treequill.app.core.ProToolkitHelpers
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.Validation
+import dev.treequill.app.data.LeaderboardEntryDto
 import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.TreequillRepository
 import dev.treequill.app.data.WorkspaceUiState
+import dev.treequill.app.ui.components.EmptyStateCard
+import dev.treequill.app.ui.components.ErrorRetryCard
 import dev.treequill.app.ui.components.InitialsAvatar
+import dev.treequill.app.ui.components.LoadingStateCard
+import dev.treequill.app.ui.components.OfflineNoticeCard
 import dev.treequill.app.ui.components.PlanTierBadge
 import dev.treequill.app.ui.components.StatusPill
 import dev.treequill.app.ui.theme.TreequillColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
+
+private enum class ProfileTab(val label: String) {
+    BADGES("Badges & Plan"),
+    CERTIFICATES("Certificates"),
+    LEADERBOARD("Leaderboard"),
+    SETTINGS("Settings")
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,6 +137,7 @@ fun ProfileScreen(
     val an = state.analytics
     val siteUrl = Config.getSupabaseConfig(context).siteUrl.trimEnd('/')
 
+    var selectedTab by remember { mutableStateOf(ProfileTab.BADGES) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -119,6 +145,37 @@ fun ProfileScreen(
     var deletingAccount by remember { mutableStateOf(false) }
     var togglingVisibility by remember { mutableStateOf(false) }
     var exportingKind by remember { mutableStateOf<String?>(null) }
+
+    // Certificates state on Profile
+    var recipientName by remember(state.profile) {
+        mutableStateOf(state.profile?.displayName ?: state.profile?.username ?: "")
+    }
+    var issuingCert by remember { mutableStateOf(false) }
+
+    // Leaderboard state on Profile
+    var leaderboard by remember { mutableStateOf<List<LeaderboardEntryDto>>(emptyList()) }
+    var loadingBoard by remember { mutableStateOf(false) }
+    var boardError by remember { mutableStateOf<String?>(null) }
+    var loadedBoardOnce by remember { mutableStateOf(false) }
+
+    suspend fun loadLeaderboard() {
+        loadingBoard = true
+        boardError = null
+        try {
+            leaderboard = repository.api.fetchPublicLeaderboard(30, 0)
+            loadedBoardOnce = true
+        } catch (ex: Throwable) {
+            boardError = SafeErrors.toSafeMessage(ex)
+        } finally {
+            loadingBoard = false
+        }
+    }
+
+    LaunchedEffect(selectedTab, state.isOffline) {
+        if (selectedTab == ProfileTab.LEADERBOARD && !loadedBoardOnce && !state.isOffline) {
+            loadLeaderboard()
+        }
+    }
 
     val displayName = prof?.displayName?.takeIf { it.isNotBlank() }
         ?: prof?.username
@@ -143,7 +200,7 @@ fun ProfileScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Play-Store-style Hero Steward Card
+        // 1. Hero Steward Card
         item {
             Spacer(Modifier.height(4.dp))
             Card(
@@ -184,7 +241,7 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                PlanTierBadge(plan = state.effectivePlan)
+                                PlanTierBadge(plan = state.effectivePlan, onClick = onOpenPlans)
                             }
                             Text(
                                 text = "@$handle",
@@ -252,14 +309,15 @@ fun ProfileScreen(
                             onClick = { showEditDialog = true },
                             color = Color.White,
                             contentColor = TreequillColors.ForestDark,
-                            shape = RoundedCornerShape(999.dp)
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Text("Edit profile", style = MaterialTheme.typography.labelMedium)
                             }
                         }
@@ -268,125 +326,44 @@ fun ProfileScreen(
             }
         }
 
-        // 2. Impact Snapshot Grid (4 compact bento tiles)
+        // 2. Impact Snapshot Grid
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProfileStatPill(label = "Verified Trees", value = verifiedTrees.toString(), modifier = Modifier.weight(1f))
+                ProfileStatPill(label = "Verified", value = verifiedTrees.toString(), modifier = Modifier.weight(1f))
                 ProfileStatPill(label = "Species", value = uniqueSpecies.toString(), modifier = Modifier.weight(1f))
                 ProfileStatPill(label = "Survival", value = survivalLabel, modifier = Modifier.weight(1f))
                 ProfileStatPill(label = "Certs", value = state.certificates.size.toString(), modifier = Modifier.weight(1f))
             }
         }
 
-        // 3. Plan & Pro Pass Card
+        // 3. Profile Sections Switcher (Badges, Certificates, Leaderboard, Settings)
         item {
-            val sub = state.subscription
-            val validUntil = sub?.currentPeriodEnd?.take(10)
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(
-                    1.dp,
-                    if (isProOrTeam) TreequillColors.ProGold.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.WorkspacePremium,
-                                contentDescription = null,
-                                tint = if (isProOrTeam) TreequillColors.ProGold else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = when {
-                                    state.effectivePlan == PlanTier.PRO && sub?.status == "trialing" -> "1-Year Pro Launch Pass"
-                                    state.effectivePlan == PlanTier.PRO -> "Treequill Pro"
-                                    state.effectivePlan == PlanTier.TEAM -> "Treequill Team"
-                                    else -> "Free Plan ($verifiedTrees / 25 trees)"
-                                },
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-                        StatusPill(
-                            label = if (isProOrTeam) "Active" else "Free tier",
-                            containerColor = if (isProOrTeam) TreequillColors.ProGoldContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = if (isProOrTeam) Color(0xFF7B5008) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!validUntil.isNullOrBlank() && isProOrTeam) {
-                        Text(
-                            text = "Active through $validUntil • No card required",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (!isProOrTeam) {
-                        Text(
-                            text = "Run UPGRADE_DATABASE.sql in Supabase to activate the 1-year free Pro launch pass.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf("Unlimited trees", "PDF Certificates", "QR Stake Tags", "CSV & GeoJSON", "GPS Field Kit").forEach { perk ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Text(
-                                    text = perk,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = onOpenPlans,
-                        modifier = Modifier.fillMaxWidth().height(44.dp)
-                    ) {
-                        Text("Compare Plans & Subscriptions")
-                    }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ProfileTab.entries) { tab ->
+                    FilterChip(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        label = { Text(tab.label) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
             }
         }
 
-        // 4. Stewardship Milestones & Badges
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = TreequillColors.ProGold)
-                            Text("Steward Milestones", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            text = "$unlockedCount / ${milestones.size} unlocked",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary
+        when (selectedTab) {
+            ProfileTab.BADGES -> {
+                item {
+                    val sub = state.subscription
+                    val validUntil = sub?.currentPeriodEnd?.take(10)
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isProOrTeam) TreequillColors.ProGold.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
                         )
-                    }
-
-                    milestones.forEach { badge ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -394,381 +371,770 @@ fun ProfileScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (badge.unlocked) Icons.Outlined.Verified else Icons.Outlined.Lock,
+                                        imageVector = Icons.Outlined.WorkspacePremium,
                                         contentDescription = null,
-                                        tint = if (badge.unlocked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = if (isProOrTeam) TreequillColors.ProGold else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Column {
-                                        Text(badge.title, style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        text = when {
+                                            state.effectivePlan == PlanTier.PRO && sub?.status == "trialing" -> "1-Year Pro Launch Pass"
+                                            state.effectivePlan == PlanTier.PRO -> "Treequill Pro"
+                                            state.effectivePlan == PlanTier.TEAM -> "Treequill Team"
+                                            else -> "Free Plan ($verifiedTrees / 25 trees)"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                                StatusPill(
+                                    label = if (isProOrTeam) "Active" else "Free tier",
+                                    containerColor = if (isProOrTeam) TreequillColors.ProGoldContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (isProOrTeam) Color(0xFF6B4204) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (!validUntil.isNullOrBlank() && isProOrTeam) {
+                                Text(
+                                    text = "Active through $validUntil",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenPlans,
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text("Compare Plans, Restore & Billing")
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = TreequillColors.ProGold)
+                                    Text("Steward Milestones & Badges", style = MaterialTheme.typography.titleMedium)
+                                }
+                                Text(
+                                    text = "$unlockedCount / ${milestones.size} unlocked",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+
+                            milestones.forEach { badge ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (badge.unlocked) Icons.Outlined.Verified else Icons.Outlined.Lock,
+                                                contentDescription = null,
+                                                tint = if (badge.unlocked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Column {
+                                                Text(badge.title, style = MaterialTheme.typography.labelMedium)
+                                                Text(
+                                                    badge.description,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            badge.description,
+                                            text = if (badge.unlocked) "Unlocked" else "${badge.currentValue}/${badge.targetValue}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (badge.unlocked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { badge.progressFraction },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ProfileTab.CERTIFICATES -> {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Verifiable Planting Certificates", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                text = if (state.effectivePlan == PlanTier.FREE) {
+                                    "Issuing official QR-verified A4 certificates requires Pro or Team."
+                                } else {
+                                    "Generate a printable A4 PDF certificate stamped with your verified tree count & QR code."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = recipientName,
+                                onValueChange = { recipientName = it },
+                                label = { Text("Recipient / Organization name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    if (state.effectivePlan == PlanTier.FREE) {
+                                        onOpenPlans()
+                                        return@Button
+                                    }
+                                    val clean = recipientName.trim()
+                                    if (clean.length < 2) {
+                                        onFeedback("Enter a recipient name (at least 2 characters).")
+                                        return@Button
+                                    }
+                                    issuingCert = true
+                                    scope.launch {
+                                        try {
+                                            val cert = repository.api.issueCertificate(clean)
+                                            val pdfFile = PdfAndExportHelper.createAndShareCertificatePdf(context, cert, siteUrl)
+                                            repository.refreshFromCloud(syncFirst = false)
+                                            PdfAndExportHelper.shareFile(
+                                                context,
+                                                pdfFile,
+                                                "application/pdf",
+                                                "Share Treequill Certificate"
+                                            )
+                                            onFeedback("Certificate ${cert.code} issued & saved to Downloads/Treequill.")
+                                        } catch (ex: Throwable) {
+                                            onFeedback(SafeErrors.toSafeMessage(ex))
+                                        } finally {
+                                            issuingCert = false
+                                        }
+                                    }
+                                },
+                                enabled = !issuingCert && (!state.isOffline || state.effectivePlan == PlanTier.FREE),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            ) {
+                                if (issuingCert) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                } else {
+                                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (state.effectivePlan == PlanTier.FREE) "View Pro Plans to Issue" else "Issue & Share Certificate PDF")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (state.certificates.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            title = "No certificates issued yet",
+                            subtitle = "Upload at least one verified tree photo and tap Issue above to create an A4 PDF certificate.",
+                            icon = Icons.Outlined.Verified
+                        )
+                    }
+                } else {
+                    items(state.certificates, key = { it.id }) { cert ->
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(Icons.Outlined.Verified, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                                        Text("${cert.code} • ${cert.recipientName}", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    Text(
+                                        "${cert.treeCountSnapshot} verified trees • ${cert.speciesCountSnapshot} species • ${cert.issuedAt.take(10)}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            try {
+                                                val file = PdfAndExportHelper.createAndShareCertificatePdf(context, cert, siteUrl)
+                                                PdfAndExportHelper.shareFile(context, file, "application/pdf", "Share Certificate")
+                                            } catch (ex: Throwable) {
+                                                onFeedback(SafeErrors.toSafeMessage(ex))
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("PDF")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ProfileTab.LEADERBOARD -> {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.Leaderboard, contentDescription = null, tint = TreequillColors.ProGold)
+                                Column {
+                                    Text("Steward Leaderboard", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "Ranked strictly by photo-verified living trees",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { scope.launch { loadLeaderboard() } },
+                                enabled = !loadingBoard && !state.isOffline,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh leaderboard")
+                            }
+                        }
+                    }
+                }
+
+                if (state.isOffline && leaderboard.isEmpty()) {
+                    item {
+                        OfflineNoticeCard(
+                            title = "Leaderboard needs an internet connection",
+                            subtitle = "Your local verified trees stay safe. Retry once connected.",
+                            onRetry = { scope.launch { loadLeaderboard() } }
+                        )
+                    }
+                } else if (loadingBoard && leaderboard.isEmpty()) {
+                    item {
+                        LoadingStateCard(message = "Loading community rankings...")
+                    }
+                } else if (!boardError.isNullOrBlank()) {
+                    item {
+                        ErrorRetryCard(
+                            message = boardError.orEmpty(),
+                            onRetry = { scope.launch { loadLeaderboard() } }
+                        )
+                    }
+                } else if (leaderboard.isEmpty()) {
+                    item {
+                        EmptyStateCard(
+                            title = "No public stewards ranked yet",
+                            subtitle = "Turn on 'Public Steward Profile' in Settings to appear on the leaderboard with your photo-verified trees.",
+                            icon = Icons.Outlined.EmojiEvents,
+                            actionLabel = "Open Settings",
+                            onAction = { selectedTab = ProfileTab.SETTINGS }
+                        )
+                    }
+                } else {
+                    itemsIndexed(leaderboard) { index, entry ->
+                        val isMe = entry.username.equals(handle, ignoreCase = true)
+                        val rankColor = when (index) {
+                            0 -> Color(0xFFD99B26)
+                            1 -> Color(0xFF7B8794)
+                            2 -> Color(0xFFB86B35)
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isMe) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
+                            ),
+                            border = BorderStroke(
+                                width = if (isMe) 1.5.dp else 1.dp,
+                                color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(rankColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (index == 0) {
+                                        Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    } else {
+                                        Text(
+                                            text = "#${index + 1}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (index < 3) Color.White else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = (entry.displayName?.takeIf { it.isNotBlank() } ?: "@${entry.username}") +
+                                            if (isMe) " (You)" else "",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = listOfNotNull(
+                                            "@${entry.username}",
+                                            entry.location?.takeIf { it.isNotBlank() },
+                                            "${entry.uniqueSpecies} sp.",
+                                            "${entry.streakWeeks}w streak"
+                                        ).joinToString(" • "),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                StatusPill(
+                                    label = "${entry.totalTrees} trees",
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            ProfileTab.SETTINGS -> {
+                item {
+                    val isPublic = prof?.isProfilePublic ?: false
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.Public, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                                    Column {
+                                        Text("Public Steward Profile", style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            "Show profile on web & leaderboard (GPS stays hidden)",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
-                                Text(
-                                    text = if (badge.unlocked) "Unlocked" else "${badge.currentValue}/${badge.targetValue}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (badge.unlocked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                Switch(
+                                    checked = isPublic,
+                                    enabled = !togglingVisibility && !state.isOffline && prof != null,
+                                    onCheckedChange = { nextPublic ->
+                                        val uid = state.session?.userId ?: return@Switch
+                                        togglingVisibility = true
+                                        scope.launch {
+                                            try {
+                                                repository.api.updateProfile(
+                                                    userId = uid,
+                                                    username = handle,
+                                                    displayName = displayName,
+                                                    bio = prof?.bio,
+                                                    location = prof?.location,
+                                                    isPublic = nextPublic
+                                                )
+                                                repository.refreshFromCloud(syncFirst = false)
+                                                onFeedback(
+                                                    if (nextPublic) "Public profile enabled!"
+                                                    else "Profile set to private."
+                                                )
+                                            } catch (ex: Throwable) {
+                                                onFeedback(SafeErrors.toSafeMessage(ex))
+                                            } finally {
+                                                togglingVisibility = false
+                                            }
+                                        }
+                                    }
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { badge.progressFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                            )
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = publicProfileUrl,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(ClipboardManager::class.java)
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Treequill Profile", publicProfileUrl))
+                                        onFeedback("Profile link copied!")
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Copy")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "$displayName on Treequill")
+                                            putExtra(
+                                                Intent.EXTRA_TEXT,
+                                                "Check out my verified tree planting record on Treequill: $publicProfileUrl"
+                                            )
+                                        }
+                                        context.startActivity(Intent.createChooser(share, "Share Treequill Profile"))
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Share")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(publicProfileUrl))
+                                        }.onFailure {
+                                            onFeedback("Unable to open browser on this device.")
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Open")
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        // 5. Public Stewardship Passport & Leaderboard Toggle
-        item {
-            val isPublic = prof?.isProfilePublic ?: false
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Public, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Column {
-                                Text("Public Steward Profile", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "Show profile on web & leaderboard (GPS stays hidden)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = isPublic,
-                            enabled = !togglingVisibility && !state.isOffline && prof != null,
-                            onCheckedChange = { nextPublic ->
-                                val uid = state.session?.userId ?: return@Switch
-                                togglingVisibility = true
-                                scope.launch {
-                                    try {
-                                        repository.api.updateProfile(
-                                            userId = uid,
-                                            username = handle,
-                                            displayName = displayName,
-                                            bio = prof?.bio,
-                                            location = prof?.location,
-                                            isPublic = nextPublic
-                                        )
-                                        repository.refreshFromCloud(syncFirst = false)
-                                        onFeedback(
-                                            if (nextPublic) "Public profile enabled!"
-                                            else "Profile set to private."
-                                        )
-                                    } catch (ex: Throwable) {
-                                        onFeedback(SafeErrors.toSafeMessage(ex))
-                                    } finally {
-                                        togglingVisibility = false
-                                    }
-                                }
-                            }
-                        )
-                    }
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Preferences, Data & Legal", style = MaterialTheme.typography.titleMedium)
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = publicProfileUrl,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                val cm = context.getSystemService(ClipboardManager::class.java)
-                                cm?.setPrimaryClip(ClipData.newPlainText("Treequill Profile", publicProfileUrl))
-                                onFeedback("Profile link copied!")
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Copy")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "$displayName on Treequill")
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "Check out my verified tree planting record on Treequill: $publicProfileUrl"
-                                    )
-                                }
-                                context.startActivity(Intent.createChooser(share, "Share Treequill Profile"))
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Share")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(publicProfileUrl))
-                                }.onFailure {
-                                    onFeedback("Unable to open browser on this device.")
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Open")
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Preferences, Sync, Backups & Account
-        item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Preferences & Data", style = MaterialTheme.typography.titleMedium)
-
-                    Text(
-                        "Appearance",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            Triple(AppThemeMode.SYSTEM, "Auto", Icons.Outlined.SettingsBrightness),
-                            Triple(AppThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
-                            Triple(AppThemeMode.DARK, "Dark", Icons.Outlined.DarkMode)
-                        ).forEach { (mode, label, icon) ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { onChangeTheme(mode) },
-                                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = if (state.isOffline) Icons.Outlined.CloudOff else Icons.Outlined.Sync,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                            Column {
-                                Text("Offline Sync Queue", style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    text = if (pendingQueueCount == 0) "All plantings & photos synced" else "$pendingQueueCount pending upload(s)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        OutlinedButton(onClick = onSyncNow, enabled = !state.isSyncing) {
-                            Text(if (state.isSyncing) "Syncing..." else "Sync")
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-
-                    Text(
-                        "Export Data & Field Backups",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                val sess = state.session ?: return@OutlinedButton
-                                exportingKind = "json"
-                                scope.launch {
-                                    try {
-                                        val payload = repository.api.exportFullUserBundle(sess.userId, sess.email, state.profile)
-                                        val file = PdfAndExportHelper.createAndShareTextExport(
-                                            context,
-                                            "treequill-backup-${LocalDate.now()}.json",
-                                            "application/json",
-                                            payload
-                                        )
-                                        PdfAndExportHelper.shareFile(context, file, "application/json", "Export Treequill JSON")
-                                        onFeedback("JSON backup saved to Downloads/Treequill.")
-                                    } catch (ex: Throwable) {
-                                        onFeedback(SafeErrors.toSafeMessage(ex))
-                                    } finally {
-                                        exportingKind = null
-                                    }
-                                }
-                            },
-                            enabled = exportingKind == null && !state.isOffline,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (exportingKind == "json") "..." else "JSON")
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                exportingKind = "csv"
-                                scope.launch {
-                                    try {
-                                        val csv = ProToolkitHelpers.buildPlantingsCsv(state.allPlantings)
-                                        val file = PdfAndExportHelper.createAndShareTextExport(
-                                            context,
-                                            "treequill-plantings-${LocalDate.now()}.csv",
-                                            "text/csv",
-                                            csv
-                                        )
-                                        PdfAndExportHelper.shareFile(context, file, "text/csv", "Export Plantings CSV")
-                                        onFeedback("CSV spreadsheet saved to Downloads/Treequill.")
-                                    } catch (ex: Throwable) {
-                                        onFeedback(SafeErrors.toSafeMessage(ex))
-                                    } finally {
-                                        exportingKind = null
-                                    }
-                                }
-                            },
-                            enabled = exportingKind == null && state.allPlantings.isNotEmpty(),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (exportingKind == "csv") "..." else "CSV")
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                exportingKind = "geojson"
-                                scope.launch {
-                                    try {
-                                        val geo = ProToolkitHelpers.buildPlantingsGeoJson(state.allPlantings)
-                                        val file = PdfAndExportHelper.createAndShareTextExport(
-                                            context,
-                                            "treequill-sites-${LocalDate.now()}.geojson",
-                                            "application/geo+json",
-                                            geo
-                                        )
-                                        PdfAndExportHelper.shareFile(context, file, "application/geo+json", "Export GeoJSON Map")
-                                        onFeedback("GeoJSON map file saved to Downloads/Treequill.")
-                                    } catch (ex: Throwable) {
-                                        onFeedback(SafeErrors.toSafeMessage(ex))
-                                    } finally {
-                                        exportingKind = null
-                                    }
-                                }
-                            },
-                            enabled = exportingKind == null && state.allPlantings.isNotEmpty(),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("GeoJSON")
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column {
                             Text(
-                                text = "Account: ${state.session?.email ?: "—"}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = "Treequill Android v${BuildConfig.VERSION_NAME} • EXIF GPS stripped from proof photos",
-                                style = MaterialTheme.typography.labelSmall,
+                                "Appearance",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    Triple(AppThemeMode.SYSTEM, "Auto", Icons.Outlined.SettingsBrightness),
+                                    Triple(AppThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
+                                    Triple(AppThemeMode.DARK, "Dark", Icons.Outlined.DarkMode)
+                                ).forEach { (mode, label, icon) ->
+                                    FilterChip(
+                                        selected = themeMode == mode,
+                                        onClick = { onChangeTheme(mode) },
+                                        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                        label = { Text(label) },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.isOffline) Icons.Outlined.CloudOff else Icons.Outlined.Sync,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Column {
+                                        Text("Offline Sync Queue", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            text = if (pendingQueueCount == 0) "All plantings & photos synced" else "$pendingQueueCount pending upload(s)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = onSyncNow,
+                                    enabled = !state.isSyncing,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(if (state.isSyncing) "Syncing..." else "Sync")
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+                            Text(
+                                "Export Data & Field Backups",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val sess = state.session ?: return@OutlinedButton
+                                        exportingKind = "json"
+                                        scope.launch {
+                                            try {
+                                                val payload = repository.api.exportFullUserBundle(sess.userId, sess.email, state.profile)
+                                                val file = PdfAndExportHelper.createAndShareTextExport(
+                                                    context,
+                                                    "treequill-backup-${LocalDate.now()}.json",
+                                                    "application/json",
+                                                    payload
+                                                )
+                                                PdfAndExportHelper.shareFile(context, file, "application/json", "Export Treequill JSON")
+                                                onFeedback("JSON backup saved to Downloads/Treequill.")
+                                            } catch (ex: Throwable) {
+                                                onFeedback(SafeErrors.toSafeMessage(ex))
+                                            } finally {
+                                                exportingKind = null
+                                            }
+                                        }
+                                    },
+                                    enabled = exportingKind == null && !state.isOffline,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (exportingKind == "json") "..." else "JSON")
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        exportingKind = "csv"
+                                        scope.launch {
+                                            try {
+                                                val csv = ProToolkitHelpers.buildPlantingsCsv(state.allPlantings)
+                                                val file = PdfAndExportHelper.createAndShareTextExport(
+                                                    context,
+                                                    "treequill-plantings-${LocalDate.now()}.csv",
+                                                    "text/csv",
+                                                    csv
+                                                )
+                                                PdfAndExportHelper.shareFile(context, file, "text/csv", "Export Plantings CSV")
+                                                onFeedback("CSV spreadsheet saved to Downloads/Treequill.")
+                                            } catch (ex: Throwable) {
+                                                onFeedback(SafeErrors.toSafeMessage(ex))
+                                            } finally {
+                                                exportingKind = null
+                                            }
+                                        }
+                                    },
+                                    enabled = exportingKind == null && state.allPlantings.isNotEmpty(),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (exportingKind == "csv") "..." else "CSV")
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        exportingKind = "geojson"
+                                        scope.launch {
+                                            try {
+                                                val geo = ProToolkitHelpers.buildPlantingsGeoJson(state.allPlantings)
+                                                val file = PdfAndExportHelper.createAndShareTextExport(
+                                                    context,
+                                                    "treequill-sites-${LocalDate.now()}.geojson",
+                                                    "application/geo+json",
+                                                    geo
+                                                )
+                                                PdfAndExportHelper.shareFile(context, file, "application/geo+json", "Export GeoJSON Map")
+                                                onFeedback("GeoJSON map file saved to Downloads/Treequill.")
+                                            } catch (ex: Throwable) {
+                                                onFeedback(SafeErrors.toSafeMessage(ex))
+                                            } finally {
+                                                exportingKind = null
+                                            }
+                                        }
+                                    },
+                                    enabled = exportingKind == null && state.allPlantings.isNotEmpty(),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("GeoJSON")
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("$siteUrl/privacy"))
+                                        }.onFailure { onFeedback("Unable to open Privacy Policy.") }
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Privacy Policy")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("$siteUrl/terms"))
+                                        }.onFailure { onFeedback("Unable to open Terms.") }
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Gavel, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Terms")
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Account: ${state.session?.email ?: "—"}",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        text = "Treequill Android v${BuildConfig.VERSION_NAME} • EXIF GPS stripped from proof photos",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            val lastCrash = remember { CrashReporter.readLastCrashSummary(context) }
+                            if (lastCrash != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val shareText = buildString {
+                                            appendLine("Treequill Crash Diagnostics (${lastCrash.timestampIso})")
+                                            appendLine("App v${lastCrash.versionName} (${lastCrash.versionCode}) • Android SDK ${lastCrash.sdkInt}")
+                                            appendLine("${lastCrash.exceptionClass}: ${lastCrash.message}")
+                                            appendLine(lastCrash.stackSummary)
+                                        }
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Treequill Diagnostics Report")
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        CrashReporter.clearLastCrashSummary(context)
+                                        context.startActivity(Intent.createChooser(share, "Share Scrubbed Diagnostics"))
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Text("Share Last Crash Diagnostics (Redacted)")
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showSignOutConfirm = true },
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Logout,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sign out", color = MaterialTheme.colorScheme.error)
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    deleteConfirmInput = ""
+                                    showDeleteConfirm = true
+                                },
+                                enabled = !state.isOffline,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.DeleteForever,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Delete account permanently", color = MaterialTheme.colorScheme.error)
+                            }
                         }
-                    }
-
-                    OutlinedButton(
-                        onClick = { showSignOutConfirm = true },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.Logout,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Sign out", color = MaterialTheme.colorScheme.error)
-                    }
-
-                    TextButton(
-                        onClick = {
-                            deleteConfirmInput = ""
-                            showDeleteConfirm = true
-                        },
-                        enabled = !state.isOffline,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            Icons.Outlined.DeleteForever,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Delete account permanently", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -828,13 +1194,17 @@ fun ProfileScreen(
                             repository.signOutAndWipeCache()
                             onSignedOut()
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Sign out")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutConfirm = false }) {
+                TextButton(
+                    onClick = { showSignOutConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -881,13 +1251,18 @@ fun ProfileScreen(
                                 deletingAccount = false
                             }
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(if (deletingAccount) "Deleting..." else "Delete permanently")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }, enabled = !deletingAccount) {
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                    enabled = !deletingAccount,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
@@ -1000,7 +1375,8 @@ private fun EditProfileDialog(
                             saving = false
                         }
                     }
-                }
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 if (saving) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -1010,7 +1386,11 @@ private fun EditProfileDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !saving,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Cancel")
             }
         }

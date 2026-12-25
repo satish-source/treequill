@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const siteUrl = Deno.env.get('PUBLIC_SITE_URL') || 'https://treequill.com';
+    const siteUrl = Deno.env.get('PUBLIC_SITE_URL') || 'https://treequill.pages.dev';
 
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } }
