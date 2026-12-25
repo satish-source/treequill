@@ -3,6 +3,7 @@ package dev.treequill.app.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import dev.treequill.app.core.BackendApiException
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.SanitizedPhoto
 import dev.treequill.app.core.SessionStore
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -77,7 +80,7 @@ sealed class SavePlantingResult {
 
 /**
  * Offline-first repository orchestrating SQLite cache, background photo & record sync,
- * atomic cleanup on online failure, and encrypted Supabase auth state.
+ * atomic cleanup on online failure, local reminder reconciliation, and encrypted Supabase auth state.
  */
 class TreequillRepository(
     private val context: Context,
@@ -88,18 +91,61 @@ class TreequillRepository(
     private val _state = MutableStateFlow(WorkspaceUiState(session = sessionStore.getSession()))
     val state: StateFlow<WorkspaceUiState> = _state.asStateFlow()
 
+    private val syncMutex = Mutex()
+
+    private val remoteSyncGateway = object : RemoteSyncGateway {
+        override suspend fun replantPlanting(draft: PlantingDraftPayload, clientMutationId: String): String =
+            api.replantPlanting(draft, clientMutationId)
+
+        override suspend fun upsertPlantingIdempotent(draft: PlantingDraftPayload, clientMutationId: String): String =
+            api.upsertPlantingIdempotent(draft, clientMutationId)
+
+        override suspend fun insertCheckIn(plantingId: String, draft: CheckInDraftPayload): String =
+            api.insertCheckIn(plantingId, draft)
+
+        override suspend fun uploadPhotoAndMeta(
+            userId: String,
+            plantingId: String,
+            checkinId: String?,
+            sanitized: SanitizedPhoto
+        ): String = this@TreequillRepository.uploadPhotoAndMeta(userId, plantingId, checkinId, sanitized)
+
+        override suspend fun insertReminder(
+            plantingId: String,
+            type: ReminderType,
+            title: String,
+            scheduledForIso: String,
+            recurrenceDays: Int,
+            notes: String
+        ): String = api.insertReminder(plantingId, type, title, scheduledForIso, recurrenceDays, notes)
+
+        override suspend fun archiveLostSpot(plantingId: String) {
+            api.updatePlantingSiteStatusAndPublic(plantingId, siteStatus = SiteStatus.LOST_ARCHIVED)
+        }
+    }
+
+    private val pendingSyncEngine = PendingSyncEngine(
+        queueStore = localDb,
+        remote = remoteSyncGateway
+    )
+
     init {
         sessionStore.getSession()?.let { sess ->
             loadCachedSnapshotIntoState(sess)
         }
     }
 
-    fun isNetworkConnected(): Boolean {
+    fun isNetworkConnected(allowUnvalidatedInternet: Boolean = false): Boolean {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        return allowUnvalidatedInternet || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    fun pendingTotalCount(): Int {
+        val uid = sessionStore.getSession()?.userId ?: return 0
+        return localDb.listPendingPlantings(uid).size + localDb.listPendingCheckIns(uid).size
     }
 
     fun refreshLocalSnapshotOnly() {
@@ -137,8 +183,8 @@ class TreequillRepository(
         _state.update { it.copy(isLoading = true, isOffline = !isNetworkConnected()) }
 
         try {
-            if (syncFirst && isNetworkConnected()) {
-                syncPendingQueueInternal(session.userId)
+            if (syncFirst && isNetworkConnected(allowUnvalidatedInternet = true)) {
+                syncPendingQueueInternal(session.userId, allowUnvalidatedInternet = true)
             }
 
             val freshSession = api.ensureValidSession()
@@ -162,6 +208,8 @@ class TreequillRepository(
                     certDef.await()
                 )
             }
+
+            reconcileCloudReminderSchedules(reminders)
 
             val photoPaths = plantings.flatMap { it.plantingPhotos.map { p -> p.storagePath } }.distinct().take(120)
             val signedUrls = api.signPhotoUrls(photoPaths)
@@ -204,12 +252,38 @@ class TreequillRepository(
             }
         } catch (ex: Throwable) {
             val netDown = SafeErrors.isNetworkError(ex)
+            val currentSession = sessionStore.getSession()
+            val expiredAuth = currentSession == null || (ex is BackendApiException && ex.statusCode == 401)
             _state.update {
                 it.copy(
+                    session = currentSession,
                     isLoading = false,
                     isOffline = netDown || !isNetworkConnected(),
-                    errorMessage = if (netDown) null else SafeErrors.toSafeMessage(ex)
+                    errorMessage = when {
+                        expiredAuth -> "Your sign-in session expired. Please sign in again."
+                        netDown -> null
+                        else -> SafeErrors.toSafeMessage(ex)
+                    }
                 )
+            }
+        }
+    }
+
+    private fun reconcileCloudReminderSchedules(reminders: List<ReminderDto>) {
+        reminders.forEach { rem ->
+            val uniqueId = "rem_${rem.id}"
+            if (rem.status == "pending") {
+                ReminderNotificationWorker.scheduleAtIso(
+                    context = context,
+                    uniqueId = uniqueId,
+                    scheduledForIso = rem.scheduledFor,
+                    title = "Treequill: ${rem.title}",
+                    body = rem.notes?.takeIf { it.isNotBlank() }
+                        ?: "Scheduled ${rem.type.label.lowercase()} care check-in is due.",
+                    recurrenceDays = rem.recurrenceDays ?: 0
+                )
+            } else {
+                ReminderNotificationWorker.cancel(context, uniqueId)
             }
         }
     }
@@ -249,9 +323,10 @@ class TreequillRepository(
 
         var newlyCreatedId: String? = null
         var uploadedStoragePath: String? = null
+        var reminderSynced = false
         return try {
             val savedId = if (draft.replantedFromId != null) {
-                api.replantPlanting(draft, mutationId)
+                api.replantPlanting(draft, mutationId).also { newlyCreatedId = it }
             } else {
                 api.upsertPlantingIdempotent(draft, mutationId).also { newlyCreatedId = it }
             }
@@ -267,7 +342,7 @@ class TreequillRepository(
                 val label = draft.speciesDisplayName.ifBlank { draft.customSpeciesName ?: "your tree" }
                 val dueIso = Instant.now().plusSeconds(remDays * 86_400L).toString()
                 try {
-                    api.insertReminder(
+                    val remId = api.insertReminder(
                         plantingId = savedId,
                         type = ReminderType.CHECKIN,
                         title = "Log growth stage update for $label",
@@ -275,14 +350,18 @@ class TreequillRepository(
                         recurrenceDays = remDays,
                         notes = "Check survival, height, and update current growth stage."
                     )
+                    reminderSynced = true
                     ReminderNotificationWorker.schedule(
                         context = context,
-                        uniqueId = "planting_$savedId",
+                        uniqueId = "rem_$remId",
                         delayDays = remDays.toLong(),
                         title = "Treequill growth check-in due",
-                        body = "Time to log survival & photo update for $label."
+                        body = "Time to log survival & photo update for $label.",
+                        recurrenceDays = remDays
                     )
-                } catch (_: Throwable) {
+                } catch (remEx: Throwable) {
+                    if (SafeErrors.isNetworkError(remEx)) throw remEx
+                    reminderSynced = true
                     reminderMsg = " (Auto-reminder skipped: plan limit reached.)"
                 }
             }
@@ -303,6 +382,7 @@ class TreequillRepository(
                     sanitizedPhoto = sanitizedPhoto,
                     remoteId = newlyCreatedId,
                     photoUploaded = uploadedStoragePath != null,
+                    reminderSynced = reminderSynced,
                     lastError = null
                 )
                 return SavePlantingResult.QueuedOffline(
@@ -329,6 +409,7 @@ class TreequillRepository(
         sanitizedPhoto: SanitizedPhoto?,
         remoteId: String? = null,
         photoUploaded: Boolean = false,
+        reminderSynced: Boolean = false,
         lastError: String? = null
     ) {
         localDb.enqueuePendingPlanting(
@@ -339,6 +420,7 @@ class TreequillRepository(
                 localPhotoPath = sanitizedPhoto?.localPath,
                 remotePlantingId = remoteId,
                 photoUploaded = photoUploaded,
+                reminderSynced = reminderSynced,
                 lastError = lastError,
                 createdAt = Instant.now().toString()
             )
@@ -351,7 +433,8 @@ class TreequillRepository(
                     uniqueId = "planting_$clientMutationId",
                     delayDays = remDays.toLong(),
                     title = "Treequill growth check-in due",
-                    body = "Time to log survival & photo update for $label."
+                    body = "Time to log survival & photo update for $label.",
+                    recurrenceDays = remDays
                 )
             }
         }
@@ -377,6 +460,9 @@ class TreequillRepository(
                     plantingId = plantingId,
                     draft = draft,
                     localPhotoPath = sanitizedPhoto?.localPath,
+                    remoteCheckInId = null,
+                    photoUploaded = false,
+                    archiveDone = false,
                     lastError = null,
                     createdAt = Instant.now().toString()
                 )
@@ -388,6 +474,7 @@ class TreequillRepository(
 
         var createdId: String? = null
         var uploadedPath: String? = null
+        var archiveDone = false
         try {
             createdId = api.insertCheckIn(plantingId, draft)
             if (sanitizedPhoto != null) {
@@ -396,6 +483,7 @@ class TreequillRepository(
             }
             if (draft.archiveLostSpot) {
                 api.updatePlantingSiteStatusAndPublic(plantingId, siteStatus = SiteStatus.LOST_ARCHIVED)
+                archiveDone = true
             }
             refreshFromCloud(syncFirst = false)
             return "Growth check-in recorded."
@@ -408,6 +496,9 @@ class TreequillRepository(
                         plantingId = plantingId,
                         draft = draft,
                         localPhotoPath = sanitizedPhoto?.localPath,
+                        remoteCheckInId = createdId,
+                        photoUploaded = uploadedPath != null,
+                        archiveDone = archiveDone,
                         lastError = null,
                         createdAt = Instant.now().toString()
                     )
@@ -425,110 +516,51 @@ class TreequillRepository(
         }
     }
 
-    suspend fun syncPendingQueue(): Int {
-        val uid = sessionStore.getSession()?.userId ?: return 0
-        return syncPendingQueueInternal(uid)
+    suspend fun syncPendingQueue(allowUnvalidatedInternet: Boolean = false): Int =
+        syncPendingQueueDetailed(allowUnvalidatedInternet).syncedCount
+
+    suspend fun syncPendingQueueDetailed(allowUnvalidatedInternet: Boolean = false): SyncBatchResult {
+        val uid = sessionStore.getSession()?.userId ?: return SyncBatchResult()
+        return syncPendingQueueInternal(uid, allowUnvalidatedInternet)
     }
 
-    private suspend fun syncPendingQueueInternal(userId: String): Int {
-        if (!isNetworkConnected()) return 0
+    private suspend fun syncPendingQueueInternal(
+        userId: String,
+        allowUnvalidatedInternet: Boolean = false
+    ): SyncBatchResult = syncMutex.withLock {
         val pendingPlantings = localDb.listPendingPlantings(userId)
         val pendingCheckIns = localDb.listPendingCheckIns(userId)
-        if (pendingPlantings.isEmpty() && pendingCheckIns.isEmpty()) return 0
+        if (pendingPlantings.isEmpty() && pendingCheckIns.isEmpty()) {
+            return@withLock SyncBatchResult()
+        }
+        if (!isNetworkConnected(allowUnvalidatedInternet)) {
+            return@withLock SyncBatchResult(hadTransientNetworkFailure = true)
+        }
 
         _state.update { it.copy(isSyncing = true) }
-        var syncedCount = 0
-        val remoteIdByPendingKey = mutableMapOf<String, String>()
-
-        try {
-            for (item in pendingPlantings) {
-                try {
-                    val remoteId = item.remotePlantingId ?: if (item.draft.replantedFromId != null) {
-                        api.replantPlanting(item.draft, item.clientMutationId)
-                    } else {
-                        api.upsertPlantingIdempotent(item.draft, item.clientMutationId)
-                    }
-                    remoteIdByPendingKey["pending-${item.clientMutationId}"] = remoteId
-
-                    if (!item.photoUploaded && !item.localPhotoPath.isNullOrBlank()) {
-                        val photoFile = File(item.localPhotoPath)
-                        if (photoFile.exists() && photoFile.length() > 0L) {
-                            uploadPhotoAndMeta(
-                                userId = userId,
-                                plantingId = remoteId,
-                                checkinId = null,
-                                sanitized = SanitizedPhoto(
-                                    localPath = photoFile.absolutePath,
-                                    sizeBytes = photoFile.length().toInt()
-                                )
-                            )
-                            photoFile.delete()
-                        }
-                    }
-
-                    val remDays = item.draft.scheduleReminderDays
-                    if (remDays != null && remDays > 0) {
-                        val label = item.draft.speciesDisplayName.ifBlank { item.draft.customSpeciesName ?: "your tree" }
-                        runCatching {
-                            api.insertReminder(
-                                plantingId = remoteId,
-                                type = ReminderType.CHECKIN,
-                                title = "Log growth stage update for $label",
-                                scheduledForIso = Instant.now().plusSeconds(remDays * 86_400L).toString(),
-                                recurrenceDays = remDays,
-                                notes = "Check survival, height, and update current growth stage."
-                            )
-                        }
-                    }
-
-                    localDb.removePendingPlanting(item.clientMutationId)
-                    syncedCount++
-                } catch (ex: Throwable) {
-                    if (SafeErrors.isNetworkError(ex)) break
-                    localDb.updatePendingPlantingProgress(
-                        clientMutationId = item.clientMutationId,
-                        remotePlantingId = item.remotePlantingId,
-                        photoUploaded = item.photoUploaded,
-                        lastError = SafeErrors.toSafeMessage(ex)
-                    )
-                }
+        return@withLock try {
+            val result = pendingSyncEngine.runSync(userId)
+            result.cancelledOfflineWorkIds.forEach { ReminderNotificationWorker.cancel(context, it) }
+            result.scheduledReminders.forEach { rem ->
+                ReminderNotificationWorker.schedule(
+                    context = context,
+                    uniqueId = rem.uniqueId,
+                    delayDays = rem.delayDays,
+                    title = rem.title,
+                    body = rem.body,
+                    recurrenceDays = rem.recurrenceDays
+                )
             }
-
-            for (ci in pendingCheckIns) {
-                val targetPlantingId = remoteIdByPendingKey[ci.plantingId] ?: ci.plantingId
-                if (targetPlantingId.startsWith("pending-")) continue
-                try {
-                    val createdId = api.insertCheckIn(targetPlantingId, ci.draft)
-                    if (!ci.localPhotoPath.isNullOrBlank()) {
-                        val photoFile = File(ci.localPhotoPath)
-                        if (photoFile.exists() && photoFile.length() > 0L) {
-                            uploadPhotoAndMeta(
-                                userId = userId,
-                                plantingId = targetPlantingId,
-                                checkinId = createdId,
-                                sanitized = SanitizedPhoto(
-                                    localPath = photoFile.absolutePath,
-                                    sizeBytes = photoFile.length().toInt()
-                                )
-                            )
-                            photoFile.delete()
-                        }
-                    }
-                    if (ci.draft.archiveLostSpot) {
-                        api.updatePlantingSiteStatusAndPublic(targetPlantingId, siteStatus = SiteStatus.LOST_ARCHIVED)
-                    }
-                    localDb.removePendingCheckIn(ci.localId)
-                    syncedCount++
-                } catch (ex: Throwable) {
-                    if (SafeErrors.isNetworkError(ex)) break
-                    localDb.updatePendingCheckInError(ci.localId, SafeErrors.toSafeMessage(ex))
-                }
-            }
+            result
         } finally {
-            sessionStore.getSession()?.let { loadCachedSnapshotIntoState(it) }
+            val refreshedSession = sessionStore.getSession()
+            if (refreshedSession != null) {
+                loadCachedSnapshotIntoState(refreshedSession)
+            } else {
+                _state.update { it.copy(session = null) }
+            }
             _state.update { it.copy(isSyncing = false) }
         }
-        return syncedCount
     }
 
     private suspend fun uploadPhotoAndMeta(
@@ -560,6 +592,7 @@ class TreequillRepository(
         val existing = localDb.listPendingPlantings(uid).firstOrNull { it.clientMutationId == clientMutationId }
         existing?.localPhotoPath?.let { File(it).delete() }
         localDb.removePendingPlanting(clientMutationId)
+        ReminderNotificationWorker.cancel(context, "planting_$clientMutationId")
         loadCachedSnapshotIntoState(sessionStore.getSession() ?: return)
     }
 

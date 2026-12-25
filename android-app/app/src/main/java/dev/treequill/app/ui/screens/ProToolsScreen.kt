@@ -942,7 +942,7 @@ fun ProToolsScreen(
 
                                     scope.launch {
                                         try {
-                                            repository.api.insertReminder(
+                                            val remId = repository.api.insertReminder(
                                                 plantingId = null,
                                                 type = type,
                                                 title = cleanTitle,
@@ -952,10 +952,11 @@ fun ProToolsScreen(
                                             )
                                             ReminderNotificationWorker.schedule(
                                                 context = context,
-                                                uniqueId = "custom_${cleanTitle.hashCode()}",
+                                                uniqueId = "rem_$remId",
                                                 delayDays = delayDays,
                                                 title = "Treequill: $cleanTitle",
-                                                body = "Scheduled ${type.label.lowercase()} reminder due today."
+                                                body = "Scheduled ${type.label.lowercase()} reminder due today.",
+                                                recurrenceDays = rec ?: 0
                                             )
                                             title = ""
                                             repository.refreshFromCloud(syncFirst = false)
@@ -1004,6 +1005,7 @@ fun ProToolsScreen(
                                     scope.launch {
                                         try {
                                             repository.api.deleteReminder(rem.id)
+                                            ReminderNotificationWorker.cancel(context, "rem_${rem.id}")
                                             repository.refreshFromCloud(syncFirst = false)
                                             onFeedback("Reminder deleted.")
                                         } catch (ex: Throwable) {

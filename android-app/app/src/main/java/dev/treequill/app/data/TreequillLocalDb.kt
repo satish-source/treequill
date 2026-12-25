@@ -13,6 +13,7 @@ data class PendingPlantingEntity(
     val localPhotoPath: String?,
     val remotePlantingId: String?,
     val photoUploaded: Boolean,
+    val reminderSynced: Boolean = false,
     val lastError: String?,
     val createdAt: String
 )
@@ -22,6 +23,9 @@ data class PendingCheckInEntity(
     val plantingId: String,
     val draft: CheckInDraftPayload,
     val localPhotoPath: String?,
+    val remoteCheckInId: String? = null,
+    val photoUploaded: Boolean = false,
+    val archiveDone: Boolean = false,
     val lastError: String?,
     val createdAt: String
 )
@@ -39,14 +43,17 @@ data class CachedWorkspaceSnapshot(
 
 /**
  * ACID SQLite offline store (WAL mode) for Treequill workspace cache, offline plantings,
- * attached compressed proof photo paths, and offline growth check-ins.
+ * attached compressed proof photo paths, and checkpointed offline growth check-ins.
  */
-class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+class TreequillLocalDb(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION),
+    PendingQueueStore {
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
         private const val DB_NAME = "treequill_offline_v2.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         private const val TBL_WORKSPACE = "workspace_cache"
         private const val TBL_PENDING_PLANTINGS = "pending_plantings"
@@ -77,6 +84,7 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
                 local_photo_path TEXT,
                 remote_planting_id TEXT,
                 photo_uploaded INTEGER NOT NULL DEFAULT 0,
+                reminder_synced INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT,
                 created_at TEXT NOT NULL
             )
@@ -90,6 +98,9 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
                 planting_id TEXT NOT NULL,
                 draft_json TEXT NOT NULL,
                 local_photo_path TEXT,
+                remote_checkin_id TEXT,
+                photo_uploaded INTEGER NOT NULL DEFAULT 0,
+                archive_done INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT,
                 created_at TEXT NOT NULL
             )
@@ -97,7 +108,31 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            ensureColumn(db, TBL_PENDING_PLANTINGS, "reminder_synced", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn(db, TBL_PENDING_CHECKINS, "remote_checkin_id", "TEXT")
+            ensureColumn(db, TBL_PENDING_CHECKINS, "photo_uploaded", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn(db, TBL_PENDING_CHECKINS, "archive_done", "INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, columnDef: String) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIdx = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (nameIdx >= 0 && cursor.getString(nameIdx) == column) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN $column $columnDef")
+        }
+    }
 
     @Synchronized
     fun saveWorkspaceSnapshot(userId: String, snapshot: CachedWorkspaceSnapshot) {
@@ -153,6 +188,7 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
             put("local_photo_path", item.localPhotoPath)
             put("remote_planting_id", item.remotePlantingId)
             put("photo_uploaded", if (item.photoUploaded) 1 else 0)
+            put("reminder_synced", if (item.reminderSynced) 1 else 0)
             put("last_error", item.lastError)
             put("created_at", item.createdAt)
         }
@@ -160,10 +196,10 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
     }
 
     @Synchronized
-    fun listPendingPlantings(userId: String): List<PendingPlantingEntity> {
+    override fun listPendingPlantings(userId: String): List<PendingPlantingEntity> {
         val list = mutableListOf<PendingPlantingEntity>()
         readableDatabase.rawQuery(
-            "SELECT client_mutation_id, draft_json, local_photo_path, remote_planting_id, photo_uploaded, last_error, created_at FROM $TBL_PENDING_PLANTINGS WHERE user_id = ? ORDER BY created_at ASC",
+            "SELECT client_mutation_id, draft_json, local_photo_path, remote_planting_id, photo_uploaded, reminder_synced, last_error, created_at FROM $TBL_PENDING_PLANTINGS WHERE user_id = ? ORDER BY created_at ASC",
             arrayOf(userId)
         ).use { c ->
             while (c.moveToNext()) {
@@ -179,8 +215,9 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
                         localPhotoPath = c.getString(2),
                         remotePlantingId = c.getString(3),
                         photoUploaded = c.getInt(4) == 1,
-                        lastError = c.getString(5),
-                        createdAt = c.getString(6)
+                        reminderSynced = c.getInt(5) == 1,
+                        lastError = c.getString(6),
+                        createdAt = c.getString(7)
                     )
                 )
             }
@@ -189,15 +226,17 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
     }
 
     @Synchronized
-    fun updatePendingPlantingProgress(
+    override fun updatePendingPlantingProgress(
         clientMutationId: String,
         remotePlantingId: String?,
         photoUploaded: Boolean,
+        reminderSynced: Boolean,
         lastError: String?
     ) {
         val cv = ContentValues().apply {
             put("remote_planting_id", remotePlantingId)
             put("photo_uploaded", if (photoUploaded) 1 else 0)
+            put("reminder_synced", if (reminderSynced) 1 else 0)
             put("last_error", lastError)
         }
         writableDatabase.update(
@@ -209,7 +248,7 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
     }
 
     @Synchronized
-    fun removePendingPlanting(clientMutationId: String) {
+    override fun removePendingPlanting(clientMutationId: String) {
         writableDatabase.delete(TBL_PENDING_PLANTINGS, "client_mutation_id = ?", arrayOf(clientMutationId))
     }
 
@@ -221,6 +260,9 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
             put("planting_id", item.plantingId)
             put("draft_json", json.encodeToString(item.draft))
             put("local_photo_path", item.localPhotoPath)
+            put("remote_checkin_id", item.remoteCheckInId)
+            put("photo_uploaded", if (item.photoUploaded) 1 else 0)
+            put("archive_done", if (item.archiveDone) 1 else 0)
             put("last_error", item.lastError)
             put("created_at", item.createdAt)
         }
@@ -228,10 +270,10 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
     }
 
     @Synchronized
-    fun listPendingCheckIns(userId: String): List<PendingCheckInEntity> {
+    override fun listPendingCheckIns(userId: String): List<PendingCheckInEntity> {
         val list = mutableListOf<PendingCheckInEntity>()
         readableDatabase.rawQuery(
-            "SELECT local_id, planting_id, draft_json, local_photo_path, last_error, created_at FROM $TBL_PENDING_CHECKINS WHERE user_id = ? ORDER BY created_at ASC",
+            "SELECT local_id, planting_id, draft_json, local_photo_path, remote_checkin_id, photo_uploaded, archive_done, last_error, created_at FROM $TBL_PENDING_CHECKINS WHERE user_id = ? ORDER BY created_at ASC",
             arrayOf(userId)
         ).use { c ->
             while (c.moveToNext()) {
@@ -246,8 +288,11 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
                         plantingId = c.getString(1),
                         draft = draft,
                         localPhotoPath = c.getString(3),
-                        lastError = c.getString(4),
-                        createdAt = c.getString(5)
+                        remoteCheckInId = c.getString(4),
+                        photoUploaded = c.getInt(5) == 1,
+                        archiveDone = c.getInt(6) == 1,
+                        lastError = c.getString(7),
+                        createdAt = c.getString(8)
                     )
                 )
             }
@@ -256,13 +301,24 @@ class TreequillLocalDb(context: Context) : SQLiteOpenHelper(context.applicationC
     }
 
     @Synchronized
-    fun updatePendingCheckInError(localId: String, lastError: String?) {
-        val cv = ContentValues().apply { put("last_error", lastError) }
+    override fun updatePendingCheckInProgress(
+        localId: String,
+        remoteCheckInId: String?,
+        photoUploaded: Boolean,
+        archiveDone: Boolean,
+        lastError: String?
+    ) {
+        val cv = ContentValues().apply {
+            put("remote_checkin_id", remoteCheckInId)
+            put("photo_uploaded", if (photoUploaded) 1 else 0)
+            put("archive_done", if (archiveDone) 1 else 0)
+            put("last_error", lastError)
+        }
         writableDatabase.update(TBL_PENDING_CHECKINS, cv, "local_id = ?", arrayOf(localId))
     }
 
     @Synchronized
-    fun removePendingCheckIn(localId: String) {
+    override fun removePendingCheckIn(localId: String) {
         writableDatabase.delete(TBL_PENDING_CHECKINS, "local_id = ?", arrayOf(localId))
     }
 

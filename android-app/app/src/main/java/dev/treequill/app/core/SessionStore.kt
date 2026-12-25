@@ -47,16 +47,24 @@ class SessionStore(context: Context) {
         private const val KEY_SESSION_CIPHERTEXT = "session_v1"
         private const val KEY_PKCE_VERIFIER = "pkce_verifier"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_RECOVERY_NOTICE = "session_recovery_notice"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     }
 
     @Synchronized
     fun getSession(): StoredAuthSession? {
-        val encoded = prefs.getString(KEY_SESSION_CIPHERTEXT, null) ?: return null
+        val encoded = prefs.getString(KEY_SESSION_CIPHERTEXT, null)
+        if (encoded.isNullOrBlank()) return null
         return try {
-            val decryptedJson = decrypt(encoded) ?: return null
-            json.decodeFromString<StoredAuthSession>(decryptedJson)
+            val decryptedJson = decrypt(encoded)
+            if (decryptedJson.isNullOrBlank()) {
+                handleCorruptSession("Your saved login token could not be verified. Please sign in again.")
+                null
+            } else {
+                json.decodeFromString<StoredAuthSession>(decryptedJson)
+            }
         } catch (_: Exception) {
+            handleCorruptSession("Your saved login token had to be reset after a device security key change. Please sign in again.")
             null
         }
     }
@@ -65,7 +73,26 @@ class SessionStore(context: Context) {
     fun saveSession(session: StoredAuthSession) {
         val raw = json.encodeToString(session)
         val encrypted = encrypt(raw)
-        prefs.edit().putString(KEY_SESSION_CIPHERTEXT, encrypted).apply()
+        prefs.edit()
+            .putString(KEY_SESSION_CIPHERTEXT, encrypted)
+            .remove(KEY_RECOVERY_NOTICE)
+            .apply()
+    }
+
+    @Synchronized
+    fun consumeSessionRecoveryNotice(): String? {
+        val notice = prefs.getString(KEY_RECOVERY_NOTICE, null)
+        if (notice != null) {
+            prefs.edit().remove(KEY_RECOVERY_NOTICE).apply()
+        }
+        return notice
+    }
+
+    private fun handleCorruptSession(message: String) {
+        prefs.edit()
+            .remove(KEY_SESSION_CIPHERTEXT)
+            .putString(KEY_RECOVERY_NOTICE, message)
+            .apply()
     }
 
     @Synchronized

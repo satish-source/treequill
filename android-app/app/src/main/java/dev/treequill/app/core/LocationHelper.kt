@@ -8,6 +8,8 @@ import android.location.LocationManager
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -21,6 +23,10 @@ data class GpsCoordinate(
 )
 
 object LocationHelper {
+    private const val GPS_PRIORITY_TIMEOUT_MS = 4_500L
+    private const val NETWORK_GRACE_TIMEOUT_MS = 2_500L
+    private const val GOOD_GPS_ACCURACY_METERS = 35f
+
     fun hasLocationPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(
             context,
@@ -33,32 +39,60 @@ object LocationHelper {
         return fine || coarse
     }
 
+    /**
+     * Races GPS and Network location providers in parallel so outdoor fixes are meter-accurate
+     * while indoor/canopy checks quickly fall back to Network or cached location without stalling.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun fetchBestLocation(context: Context): GpsCoordinate? {
-        if (!hasLocationPermission(context)) return null
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    suspend fun fetchBestLocation(context: Context): GpsCoordinate? = coroutineScope {
+        if (!hasLocationPermission(context)) return@coroutineScope null
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@coroutineScope null
 
-        val fresh = withTimeoutOrNull(10_000L) {
-            requestProviderFix(context, manager, LocationManager.GPS_PROVIDER)
-                ?: requestProviderFix(context, manager, LocationManager.NETWORK_PROVIDER)
+        val gpsJob = async {
+            withTimeoutOrNull(GPS_PRIORITY_TIMEOUT_MS) {
+                requestProviderFix(context, manager, LocationManager.GPS_PROVIDER)
+            }
         }
-        if (fresh != null) {
-            return GpsCoordinate(
-                latitude = round5(fresh.latitude),
-                longitude = round5(fresh.longitude),
-                accuracyMeters = if (fresh.hasAccuracy()) fresh.accuracy else null,
-                isCachedEstimate = false
-            )
+        val networkJob = async {
+            withTimeoutOrNull(GPS_PRIORITY_TIMEOUT_MS + NETWORK_GRACE_TIMEOUT_MS) {
+                requestProviderFix(context, manager, LocationManager.NETWORK_PROVIDER)
+            }
         }
 
-        val last = bestLastKnownLocation(manager) ?: return null
-        return GpsCoordinate(
-            latitude = round5(last.latitude),
-            longitude = round5(last.longitude),
-            accuracyMeters = if (last.hasAccuracy()) last.accuracy else null,
-            isCachedEstimate = true
-        )
+        val gpsFix = gpsJob.await()
+        val gpsCoord = gpsFix?.toCoordinate(isCached = false)
+        if (gpsCoord != null && (gpsCoord.accuracyMeters == null || gpsCoord.accuracyMeters <= GOOD_GPS_ACCURACY_METERS)) {
+            networkJob.cancel()
+            return@coroutineScope gpsCoord
+        }
+
+        val networkFix = networkJob.await()
+        val networkCoord = networkFix?.toCoordinate(isCached = false)
+        val selected = selectBestLocationCandidate(gpsCoord, networkCoord)
+        if (selected != null) {
+            return@coroutineScope selected
+        }
+
+        bestLastKnownLocation(manager)?.toCoordinate(isCached = true)
     }
+
+    fun selectBestLocationCandidate(
+        gps: GpsCoordinate?,
+        network: GpsCoordinate?
+    ): GpsCoordinate? {
+        if (gps == null) return network
+        if (network == null) return gps
+        val gpsAcc = gps.accuracyMeters ?: Float.MAX_VALUE
+        val netAcc = network.accuracyMeters ?: Float.MAX_VALUE
+        return if (gpsAcc <= GOOD_GPS_ACCURACY_METERS || gpsAcc <= netAcc) gps else network
+    }
+
+    private fun Location.toCoordinate(isCached: Boolean): GpsCoordinate = GpsCoordinate(
+        latitude = round5(latitude),
+        longitude = round5(longitude),
+        accuracyMeters = if (hasAccuracy()) accuracy else null,
+        isCachedEstimate = isCached
+    )
 
     @SuppressLint("MissingPermission")
     private suspend fun requestProviderFix(
@@ -100,18 +134,27 @@ object LocationHelper {
         } catch (_: Exception) {
             emptyList()
         }
-        var best: Location? = null
+        val nowMs = System.currentTimeMillis()
+        val recentCutoffMs = nowMs - 60 * 60 * 1000L
+        var bestRecent: Location? = null
+        var bestAny: Location? = null
+
         for (p in providers) {
             val candidate = try {
                 manager.getLastKnownLocation(p)
             } catch (_: Exception) {
                 null
             } ?: continue
-            if (best == null || candidate.accuracy < best.accuracy) {
-                best = candidate
+            if (candidate.time >= recentCutoffMs) {
+                if (bestRecent == null || candidate.accuracy < bestRecent.accuracy) {
+                    bestRecent = candidate
+                }
+            }
+            if (bestAny == null || candidate.accuracy < bestAny.accuracy) {
+                bestAny = candidate
             }
         }
-        return best
+        return bestRecent ?: bestAny
     }
 
     private fun round5(value: Double): Double = (value * 100_000.0).roundToLong() / 100_000.0

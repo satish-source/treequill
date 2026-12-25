@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.treequill.app.TreequillApplication
 import dev.treequill.app.core.SafeErrors
+import dev.treequill.app.data.SyncBatchResult
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,13 +24,29 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val repo = (applicationContext as TreequillApplication).container.repository
+        val app = applicationContext as TreequillApplication
+        if (app.container.sessionStore.getSession() == null) {
+            return Result.success()
+        }
+        val repo = app.container.repository
         return try {
-            val uploaded = repo.syncPendingQueue()
-            if (uploaded > 0) {
-                repo.refreshFromCloud(syncFirst = false)
+            val batch = repo.syncPendingQueueDetailed(allowUnvalidatedInternet = true)
+            var refreshNetworkFailure = false
+            if (batch.syncedCount > 0) {
+                try {
+                    repo.refreshFromCloud(syncFirst = false)
+                } catch (ex: Throwable) {
+                    if (SafeErrors.isNetworkError(ex)) {
+                        refreshNetworkFailure = true
+                    }
+                }
             }
-            Result.success()
+            decideWorkOutcome(
+                batch = batch,
+                hasRemainingPending = repo.pendingTotalCount() > 0,
+                isOnline = repo.isNetworkConnected(allowUnvalidatedInternet = true),
+                refreshNetworkFailure = refreshNetworkFailure
+            )
         } catch (ex: Throwable) {
             if (SafeErrors.isNetworkError(ex)) {
                 Result.retry()
@@ -41,6 +58,21 @@ class SyncWorker(
 
     companion object {
         private const val WORK_NAME = "treequill_offline_sync"
+
+        fun decideWorkOutcome(
+            batch: SyncBatchResult,
+            hasRemainingPending: Boolean,
+            isOnline: Boolean,
+            refreshNetworkFailure: Boolean = false
+        ): Result {
+            if (batch.hadTransientNetworkFailure || refreshNetworkFailure) {
+                return Result.retry()
+            }
+            if (hasRemainingPending && !isOnline) {
+                return Result.retry()
+            }
+            return Result.success()
+        }
 
         fun enqueue(context: Context) {
             val constraints = Constraints.Builder()
@@ -54,7 +86,7 @@ class SyncWorker(
 
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
         }

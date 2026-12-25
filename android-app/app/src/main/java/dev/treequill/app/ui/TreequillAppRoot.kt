@@ -69,6 +69,7 @@ import dev.treequill.app.ui.screens.ProfileScreen
 import dev.treequill.app.ui.screens.RecordPlantingDialog
 import dev.treequill.app.ui.theme.TreequillColors
 import dev.treequill.app.ui.theme.TreequillTheme
+import dev.treequill.app.work.SyncWorker
 import kotlinx.coroutines.launch
 
 private enum class BottomTab(val id: String, val navLabel: String, val headerTitle: String) {
@@ -95,7 +96,9 @@ fun TreequillAppRoot(
     var activeTab by remember { mutableStateOf(BottomTab.HOME) }
     var proToolsSection by remember { mutableStateOf(ProToolsSection.TOOLKIT) }
     var treesMapMode by remember { mutableStateOf(false) }
-    var authErrorBanner by remember { mutableStateOf<String?>(null) }
+    var authErrorBanner by remember {
+        mutableStateOf(container.sessionStore.consumeSessionRecoveryNotice())
+    }
     var isExchangingOAuth by remember { mutableStateOf(false) }
     var lastHandledOAuth by remember { mutableStateOf<ParsedOAuthRedirect?>(null) }
 
@@ -148,25 +151,38 @@ fun TreequillAppRoot(
         }
     }
 
-    // Initial cloud refresh + auto-sync when internet restores
+    // Initial cloud refresh + auto-sync when internet restores or after phone reboot
     LaunchedEffect(state.session?.userId) {
         if (state.session != null) {
+            if (container.repository.pendingTotalCount() > 0) {
+                SyncWorker.enqueue(context)
+            }
             container.repository.refreshFromCloud(syncFirst = true)
         }
     }
 
     DisposableEffect(state.session?.userId) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
+        fun triggerOnlineSync() {
+            if (state.session == null) return
+            scope.launch {
+                val synced = container.repository.syncPendingQueue(allowUnvalidatedInternet = true)
+                if (synced > 0) {
+                    container.repository.refreshFromCloud(syncFirst = false)
+                    snackbarHostState.showSnackbar("Synced $synced offline record(s) to cloud.")
+                }
+            }
+        }
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (state.session != null) {
-                    scope.launch {
-                        val synced = container.repository.syncPendingQueue()
-                        if (synced > 0) {
-                            container.repository.refreshFromCloud(syncFirst = false)
-                            snackbarHostState.showSnackbar("Synced $synced offline record(s) to cloud.")
-                        }
-                    }
+                triggerOnlineSync()
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                    container.repository.pendingTotalCount() > 0
+                ) {
+                    triggerOnlineSync()
                 }
             }
         }
@@ -183,7 +199,7 @@ fun TreequillAppRoot(
         if (state.session == null) {
             AuthScreen(
                 supabaseClient = container.supabaseClient,
-                initialError = authErrorBanner,
+                initialError = authErrorBanner ?: state.errorMessage,
                 isCompletingExternalAuth = isExchangingOAuth,
                 onAuthenticated = {
                     authErrorBanner = null

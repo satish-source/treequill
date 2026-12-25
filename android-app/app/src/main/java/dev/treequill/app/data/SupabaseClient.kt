@@ -644,7 +644,7 @@ class SupabaseClient(
         scheduledForIso: String,
         recurrenceDays: Int?,
         notes: String?
-    ) {
+    ): String {
         val body = buildJsonObject {
             if (plantingId != null) put("planting_id", plantingId)
             put("type", type.wireValue)
@@ -653,7 +653,14 @@ class SupabaseClient(
             put("recurrence_days", recurrenceDays)
             put("notes", notes?.trim()?.takeIf { it.isNotEmpty() })
         }.toString()
-        authedPost("/rest/v1/reminders", body)
+        val raw = authedPost(
+            "/rest/v1/reminders?select=id",
+            body,
+            extraHeaders = mapOf("Prefer" to "return=representation")
+        )
+        return json.parseToJsonElement(raw).jsonArray.firstOrNull()
+            ?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
+            ?: "rem_${title.trim().hashCode()}_${scheduledForIso.hashCode()}"
     }
 
     suspend fun deleteReminder(reminderId: String) {
