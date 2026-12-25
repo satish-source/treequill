@@ -702,6 +702,195 @@ class SupabaseClient(
         authedPost("/functions/v1/verify-play-subscription", body)
     }
 
+    suspend fun deleteAccount() {
+        authedPost("/functions/v1/delete-account", "{}")
+        sessionStore.clearSession()
+    }
+
+    suspend fun fetchCommunityGrowthFeed(limit: Int = 24, offset: Int = 0): List<CommunityFeedEventDto> {
+        val body = buildJsonObject {
+            put("p_limit", limit.coerceIn(1, 50))
+            put("p_offset", offset.coerceAtLeast(0))
+        }.toString()
+        val raw = publicPost("/rest/v1/rpc/get_community_growth_feed", body)
+        return if (raw.isBlank() || raw == "null") emptyList() else json.decodeFromString(raw)
+    }
+
+    suspend fun verifyCertificateCode(code: String): VerifiedCertificateDto? {
+        val body = buildJsonObject { put("p_code", code.trim()) }.toString()
+        val raw = publicPost("/rest/v1/rpc/verify_certificate", body)
+        if (raw.isBlank() || raw == "null") return null
+        return json.decodeFromString<VerifiedCertificateDto>(raw)
+    }
+
+    suspend fun fetchPublicPlanting(plantingId: String): VerifiedTreeDto? {
+        val body = buildJsonObject { put("p_id", plantingId.trim()) }.toString()
+        val raw = publicPost("/rest/v1/rpc/get_public_planting", body)
+        if (raw.isBlank() || raw == "null") return null
+        return json.decodeFromString<VerifiedTreeDto>(raw)
+    }
+
+    suspend fun fetchSponsorProjects(): List<SponsorProjectDto> {
+        val select = URLEncoder.encode("*,partner_organizations(name,status)", "UTF-8")
+        val raw = publicGet("/rest/v1/sponsor_projects?select=$select&is_active=eq.true&order=created_at.desc")
+        return if (raw.isBlank() || raw == "null") emptyList() else json.decodeFromString(raw)
+    }
+
+    suspend fun applyAsPartner(
+        ownerUserId: String,
+        name: String,
+        country: String,
+        description: String,
+        website: String?
+    ) {
+        val slug = name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "partner" }
+        val body = buildJsonObject {
+            put("owner_user_id", ownerUserId)
+            put("name", name.trim())
+            put("slug", slug)
+            put("country", country.trim())
+            put("description", description.trim())
+            put("website", website?.trim()?.takeIf { it.isNotEmpty() })
+        }.toString()
+        authedPost("/rest/v1/partner_organizations", body)
+    }
+
+    suspend fun fetchMyOrganizations(userId: String): List<OrganizationSummaryDto> {
+        val encUid = URLEncoder.encode(userId, "UTF-8")
+        val select = URLEncoder.encode("role,organizations(id,name,slug,description,brand_color,seat_limit)", "UTF-8")
+        val raw = authedGet("/rest/v1/org_members?select=$select&user_id=eq.$encUid")
+        val arr = json.parseToJsonElement(raw).jsonArray
+        return arr.mapNotNull { el ->
+            val obj = el.jsonObject
+            val orgObj = obj["organizations"] as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+            val id = orgObj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            OrganizationSummaryDto(
+                id = id,
+                name = orgObj["name"]?.jsonPrimitive?.contentOrNull ?: "Organization",
+                slug = orgObj["slug"]?.jsonPrimitive?.contentOrNull ?: "org",
+                description = orgObj["description"]?.jsonPrimitive?.contentOrNull,
+                brandColor = orgObj["brand_color"]?.jsonPrimitive?.contentOrNull ?: "#0B4D3E",
+                seatLimit = orgObj["seat_limit"]?.jsonPrimitive?.intOrNull ?: 5,
+                myRole = obj["role"]?.jsonPrimitive?.contentOrNull ?: "member"
+            )
+        }
+    }
+
+    suspend fun fetchOrgMembers(orgId: String): List<OrgMemberDto> {
+        val encId = URLEncoder.encode(orgId, "UTF-8")
+        val select = URLEncoder.encode("id,user_id,role,profiles(username,display_name)", "UTF-8")
+        val raw = authedGet("/rest/v1/org_members?select=$select&organization_id=eq.$encId")
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun fetchOrgChallenges(orgId: String): List<OrgChallengeDto> {
+        val encId = URLEncoder.encode(orgId, "UTF-8")
+        val raw = authedGet("/rest/v1/org_challenges?select=*&organization_id=eq.$encId&order=ends_at.asc")
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun fetchOrgAnalytics(orgId: String): OrgAnalyticsDto? {
+        val body = buildJsonObject { put("p_org_id", orgId) }.toString()
+        val raw = authedPost("/rest/v1/rpc/get_org_analytics", body)
+        if (raw.isBlank() || raw == "null") return null
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun createOrganization(name: String, slug: String, brandColor: String): String {
+        val cleanSlug = slug.trim().lowercase().replace(Regex("[^a-z0-9-]+"), "-").trim('-')
+        val body = buildJsonObject {
+            put("name", name.trim())
+            put("slug", cleanSlug)
+            put("brand_color", brandColor.trim().ifEmpty { "#0B4D3E" })
+        }.toString()
+        val raw = authedPost(
+            "/rest/v1/organizations?select=id",
+            body,
+            extraHeaders = mapOf("Prefer" to "return=representation")
+        )
+        val rows = json.parseToJsonElement(raw).jsonArray
+        return rows.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
+            ?: throw BackendApiException("Organization created without ID.")
+    }
+
+    suspend fun inviteOrgMember(orgId: String, email: String, role: String) {
+        val body = buildJsonObject {
+            put("organizationId", orgId)
+            put("email", email.trim())
+            put("role", role)
+        }.toString()
+        authedPost("/functions/v1/send-org-invite", body)
+    }
+
+    suspend fun createOrgChallenge(orgId: String, title: String, targetTrees: Int, endsAtIso: String) {
+        val body = buildJsonObject {
+            put("organization_id", orgId)
+            put("title", title.trim())
+            put("target_trees", targetTrees)
+            put("starts_at", java.time.Instant.now().toString())
+            put("ends_at", endsAtIso)
+        }.toString()
+        authedPost("/rest/v1/org_challenges", body)
+    }
+
+    suspend fun acceptOrgInvite(rawToken: String) {
+        val body = buildJsonObject { put("p_raw_token", rawToken.trim()) }.toString()
+        authedPost("/rest/v1/rpc/accept_org_invite", body)
+    }
+
+    suspend fun fetchAdminOverview(): AdminOverviewDto? {
+        val raw = authedPost("/rest/v1/rpc/admin_platform_overview", "{}")
+        if (raw.isBlank() || raw == "null") return null
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun fetchContentReports(): List<ContentReportDto> {
+        val raw = authedGet("/rest/v1/content_reports?select=*&order=created_at.desc&limit=25")
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun resolveContentReport(reportId: String, status: String) {
+        val body = buildJsonObject {
+            put("p_report_id", reportId)
+            put("p_status", status)
+        }.toString()
+        authedPost("/rest/v1/rpc/admin_resolve_report", body)
+    }
+
+    suspend fun fetchPartnerApplications(): List<PartnerOrgDto> {
+        val raw = authedGet("/rest/v1/partner_organizations?select=id,name,country,status,website&order=created_at.desc&limit=25")
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun updatePartnerStatus(partnerId: String, status: String) {
+        val body = buildJsonObject {
+            put("p_partner_id", partnerId)
+            put("p_status", status)
+        }.toString()
+        authedPost("/rest/v1/rpc/admin_update_partner_status", body)
+    }
+
+    private suspend fun publicGet(pathAndQuery: String): String {
+        val cfg = requireConfig()
+        val req = Request.Builder()
+            .url("${cfg.url}$pathAndQuery")
+            .addHeader("apikey", cfg.anonKey)
+            .get()
+            .build()
+        return executeRaw(req)
+    }
+
+    private suspend fun publicPost(pathAndQuery: String, body: String): String {
+        val cfg = requireConfig()
+        val req = Request.Builder()
+            .url("${cfg.url}$pathAndQuery")
+            .addHeader("apikey", cfg.anonKey)
+            .addHeader("Content-Type", "application/json")
+            .post(body.toRequestBody(jsonMedia))
+            .build()
+        return executeRaw(req)
+    }
+
     suspend fun exportFullUserBundle(userId: String, email: String, profile: ProfileDto?): String {
         val encUid = URLEncoder.encode(userId, "UTF-8")
         val plantingsRaw = authedGet("/rest/v1/plantings?user_id=eq.$encUid&select=*")

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -112,6 +114,9 @@ fun ProfileScreen(
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var deleteConfirmInput by remember { mutableStateOf("") }
+    var deletingAccount by remember { mutableStateOf(false) }
     var togglingVisibility by remember { mutableStateOf(false) }
     var exportingKind by remember { mutableStateOf<String?>(null) }
 
@@ -747,6 +752,24 @@ fun ProfileScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Sign out", color = MaterialTheme.colorScheme.error)
                     }
+
+                    TextButton(
+                        onClick = {
+                            deleteConfirmInput = ""
+                            showDeleteConfirm = true
+                        },
+                        enabled = !state.isOffline,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Outlined.DeleteForever,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete account permanently", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
@@ -812,6 +835,59 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSignOutConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!deletingAccount) showDeleteConfirm = false },
+            title = { Text("Delete account permanently?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "This permanently deletes your Treequill account, profile, uploaded proof photos, plantings, reminders, and certificates. It cannot be undone.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = deleteConfirmInput,
+                        onValueChange = { deleteConfirmInput = it },
+                        label = { Text("Type DELETE to confirm") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !deletingAccount && deleteConfirmInput.trim() == "DELETE",
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        deletingAccount = true
+                        scope.launch {
+                            try {
+                                repository.api.deleteAccount()
+                                repository.signOutAndWipeCache()
+                                showDeleteConfirm = false
+                                onSignedOut()
+                            } catch (ex: Throwable) {
+                                onFeedback(SafeErrors.toSafeMessage(ex))
+                            } finally {
+                                deletingAccount = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (deletingAccount) "Deleting..." else "Delete permanently")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }, enabled = !deletingAccount) {
                     Text("Cancel")
                 }
             }

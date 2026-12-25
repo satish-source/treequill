@@ -83,6 +83,7 @@ import dev.treequill.app.data.TreequillRepository
 import dev.treequill.app.data.WorkspaceUiState
 import dev.treequill.app.ui.components.CameraCaptureDialog
 import dev.treequill.app.ui.components.PlantingPhotoThumbnails
+import dev.treequill.app.ui.components.PlantingSitesMapCard
 import dev.treequill.app.ui.components.StatusPill
 import dev.treequill.app.ui.components.SyncStatusBanner
 import dev.treequill.app.ui.theme.TreequillColors
@@ -104,6 +105,7 @@ private enum class PlantingFilter(val label: String) {
 fun PlantingsScreen(
     state: WorkspaceUiState,
     repository: TreequillRepository,
+    initialMapMode: Boolean = false,
     onSyncNow: () -> Unit,
     onEditPlanting: (PlantingRecord) -> Unit,
     onReplantFrom: (PlantingRecord) -> Unit,
@@ -115,6 +117,7 @@ fun PlantingsScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(PlantingFilter.ALL) }
+    var showMapMode by remember(initialMapMode) { mutableStateOf(initialMapMode) }
     var deleteCandidate by remember { mutableStateOf<PlantingRecord?>(null) }
 
     val filtered = remember(state.allPlantings, searchQuery, filter) {
@@ -143,7 +146,25 @@ fun PlantingsScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Text("My Forest Log (${state.allPlantings.size})", style = MaterialTheme.typography.headlineMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("My Forest Log (${state.allPlantings.size})", style = MaterialTheme.typography.headlineMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = !showMapMode,
+                        onClick = { showMapMode = false },
+                        label = { Text("List") }
+                    )
+                    FilterChip(
+                        selected = showMapMode,
+                        onClick = { showMapMode = true },
+                        label = { Text("Sites Map") }
+                    )
+                }
+            }
         }
 
         item {
@@ -202,6 +223,19 @@ fun PlantingsScreen(
                         modifier = Modifier.padding(20.dp)
                     )
                 }
+            }
+        } else if (showMapMode) {
+            item {
+                PlantingSitesMapCard(
+                    records = filtered,
+                    signedUrls = state.signedPhotoUrls,
+                    onOpenTimeline = { rec -> onOpenCheckIn(rec) },
+                    onOpenInMapsApp = { rec ->
+                        val uri = Uri.parse("geo:${rec.latitude},${rec.longitude}?q=${rec.latitude},${rec.longitude}(${Uri.encode(rec.displaySpeciesName)})")
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            .onFailure { onFeedback("No map app installed.") }
+                    }
+                )
             }
         } else {
             items(filtered, key = { it.id }) { record ->

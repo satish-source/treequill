@@ -8,10 +8,12 @@ import dev.treequill.app.core.ProToolkitHelpers
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.UserFacingException
 import dev.treequill.app.core.Validation
+import dev.treequill.app.core.WebsiteContentCatalog
 import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.PlantCondition
 import dev.treequill.app.data.PlantingRecord
 import dev.treequill.app.data.SubscriptionDto
+import dev.treequill.app.ui.components.MapPinProjector
 import dev.treequill.app.data.resolveEffectivePlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -195,5 +197,16 @@ class ValidationAndErrorTests {
         val rzpUrl = BillingUrlHelper.buildRazorpayCheckoutUrl("https://rzp.io/l/team", "uid-9", "a@b.com", PlanTier.TEAM)
         assertNotNull(rzpUrl)
         assertTrue(rzpUrl!!.contains("notes%5Bplan%5D=team"))
+
+        assertEquals(4, WebsiteContentCatalog.growthJourneyExamples.size)
+        assertEquals(12, WebsiteContentCatalog.natureMoralThoughts.size)
+        assertEquals(6, WebsiteContentCatalog.fieldPlantingGuides.size)
+
+        val south = PlantingRecord(id = "s", latitude = 12.90, longitude = 77.50, plantingDate = "2026-12-19")
+        val north = PlantingRecord(id = "n", latitude = 13.10, longitude = 77.70, plantingDate = "2026-12-19")
+        val bounds = MapPinProjector.computeBounds(listOf(south, north))
+        val (_, ySouth) = MapPinProjector.projectNormalized(south.latitude, south.longitude, bounds)
+        val (_, yNorth) = MapPinProjector.projectNormalized(north.latitude, north.longitude, bounds)
+        assertTrue("Northern latitude should project higher (smaller y)", yNorth < ySouth)
     }
 }

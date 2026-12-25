@@ -309,6 +309,168 @@ data class LeaderboardEntryDto(
     @SerialName("streak_weeks") val streakWeeks: Int = 0
 )
 
+@Serializable
+data class CommunityFeedEventDto(
+    @SerialName("event_id") val eventId: String = "",
+    @SerialName("event_type") val eventType: String = "planted",
+    @SerialName("planting_id") val plantingId: String = "",
+    val username: String = "",
+    @SerialName("display_name") val displayName: String = "",
+    @SerialName("species_name") val speciesName: String = "",
+    @SerialName("trees_count") val treesCount: Int = 0,
+    @SerialName("has_photo_proof") val hasPhotoProof: Boolean? = null,
+    @SerialName("planting_date") val plantingDate: String = "",
+    @SerialName("current_stage") val currentStage: String = "",
+    @SerialName("stage_at_event") val stageAtEvent: String = "",
+    val status: String? = null,
+    @SerialName("survived_count") val survivedCount: Int = 0,
+    @SerialName("height_cm") val heightCm: Double? = null,
+    @SerialName("loss_cause") val lossCause: String? = null,
+    @SerialName("protection_type") val protectionType: String = "none",
+    @SerialName("site_status") val siteStatus: String = "active",
+    @SerialName("location_name") val locationName: String? = null,
+    val notes: String? = null,
+    @SerialName("event_date") val eventDate: String = ""
+)
+
+@Serializable
+data class PublicTimelineEntryDto(
+    val id: String = "",
+    val checkedAt: String = "",
+    val status: String = "",
+    val growthStage: String? = null,
+    val survivedCount: Int = 0,
+    val heightCm: Double? = null,
+    val lossCause: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
+data class VerifiedCertificateDto(
+    val code: String = "",
+    val recipientName: String = "",
+    val treeCount: Int = 0,
+    val speciesCount: Int = 0,
+    val issuedAt: String = "",
+    val organizationName: String? = null
+)
+
+@Serializable
+data class VerifiedTreeDto(
+    val id: String = "",
+    val speciesName: String = "",
+    val scientificName: String? = null,
+    val treesCount: Int = 0,
+    val acceptedTrees: Int? = null,
+    val hasPhotoProof: Boolean? = null,
+    val condition: String = "",
+    val protectionType: String = "none",
+    val siteStatus: String = "active",
+    val plantingDate: String = "",
+    val locationName: String? = null,
+    val planterName: String? = null,
+    val planterHandle: String? = null,
+    val timeline: List<PublicTimelineEntryDto> = emptyList()
+)
+
+@Serializable
+data class SponsorPartnerRefDto(
+    val name: String = "",
+    val status: String = ""
+)
+
+@Serializable
+data class SponsorProjectDto(
+    val id: String = "",
+    val title: String = "",
+    val slug: String = "",
+    val country: String = "",
+    val region: String = "",
+    @SerialName("price_per_tree_cents") val pricePerTreeCents: Int = 500,
+    val currency: String = "USD",
+    @SerialName("payment_link_url") val paymentLinkUrl: String? = null,
+    @SerialName("target_trees") val targetTrees: Int = 0,
+    @SerialName("funded_trees") val fundedTrees: Int = 0,
+    @SerialName("planted_trees") val plantedTrees: Int = 0,
+    @SerialName("species_summary") val speciesSummary: String = "",
+    @SerialName("partner_organizations") val partner: SponsorPartnerRefDto? = null
+)
+
+data class OrganizationSummaryDto(
+    val id: String,
+    val name: String,
+    val slug: String,
+    val description: String?,
+    val brandColor: String,
+    val seatLimit: Int,
+    val myRole: String
+)
+
+@Serializable
+data class OrgMemberProfileRefDto(
+    val username: String = "",
+    @SerialName("display_name") val displayName: String? = null
+)
+
+@Serializable
+data class OrgMemberDto(
+    val id: String = "",
+    @SerialName("user_id") val userId: String = "",
+    val role: String = "member",
+    val profiles: OrgMemberProfileRefDto? = null
+)
+
+@Serializable
+data class OrgChallengeDto(
+    val id: String = "",
+    val title: String = "",
+    @SerialName("target_trees") val targetTrees: Int = 100,
+    @SerialName("starts_at") val startsAt: String = "",
+    @SerialName("ends_at") val endsAt: String = ""
+)
+
+@Serializable
+data class OrgAnalyticsDto(
+    val totalTrees: Long = 0L,
+    val totalRecords: Int = 0,
+    val unverifiedTrees: Long = 0L,
+    val unverifiedRecords: Int = 0,
+    val uniqueSpecies: Int = 0,
+    val memberCount: Int = 0,
+    val estimatedAnnualCo2KgLow: Double = 0.0,
+    val estimatedAnnualCo2KgHigh: Double = 0.0,
+    val bySpecies: List<AnalyticsNamedCount> = emptyList()
+)
+
+@Serializable
+data class AdminOverviewDto(
+    val totalUsers: Int = 0,
+    val proSubscriptions: Int = 0,
+    val teamSubscriptions: Int = 0,
+    val totalTrees: Long = 0L,
+    val openReports: Int = 0,
+    val pendingPartners: Int = 0
+)
+
+@Serializable
+data class ContentReportDto(
+    val id: String = "",
+    @SerialName("target_type") val targetType: String = "",
+    @SerialName("target_id") val targetId: String = "",
+    val reason: String = "",
+    val status: String = "open",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class PartnerOrgDto(
+    val id: String = "",
+    val name: String = "",
+    val country: String = "",
+    val status: String = "pending",
+    val website: String? = null
+)
+
 fun resolveEffectivePlan(sub: SubscriptionDto?, nowMs: Long = System.currentTimeMillis()): PlanTier {
     if (sub == null) return PlanTier.FREE
     if (sub.status != "active" && sub.status != "trialing") return PlanTier.FREE

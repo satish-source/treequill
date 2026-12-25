@@ -13,35 +13,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.treequill.app.core.AppThemeMode
 
+/**
+ * Distinct Native Android Play-Store palette (Canopy Teal-Emerald & Mineral Mist),
+ * intentionally refreshed apart from the website's warm cream-paper CSS.
+ */
 object TreequillColors {
-    val ForestDark = Color(0xFF163020)
-    val ForestAccent = Color(0xFF2E6F40)
-    val LeafMint = Color(0xFF74C69D)
-    val LeafSoft = Color(0xFF52B788)
-    val PaperBg = Color(0xFFFAF9F6)
+    val ForestDark = Color(0xFF0B4D3E)
+    val ForestAccent = Color(0xFF0F9D76)
+    val LeafMint = Color(0xFF6EE7B7)
+    val LeafSoft = Color(0xFF34D399)
+    val PaperBg = Color(0xFFEFF5F3)
     val PaperSurface = Color(0xFFFFFFFF)
-    val PaperSubtle = Color(0xFFF0EFEA)
-    val DarkBg = Color(0xFF0B140E)
-    val DarkSurface = Color(0xFF121F17)
-    val DarkSubtle = Color(0xFF1A2B21)
-    val BarkAmber = Color(0xFF9C5A3C)
-    val BorderLight = Color(0xFFD9DFDA)
-    val BorderDark = Color(0xFF263B2D)
-    val TextLight = Color(0xFF111C15)
-    val TextMutedLight = Color(0xFF4B5C50)
-    val TextDark = Color(0xFFF1F5F2)
-    val TextMutedDark = Color(0xFFA7B8AD)
-    val HeroStart = Color(0xFF12281B)
-    val HeroEnd = Color(0xFF245435)
-    val EmeraldGlow = Color(0xFF2D9D61)
-    val ProGold = Color(0xFFC88A1E)
-    val ProGoldContainer = Color(0xFFFAF0D7)
+    val PaperSubtle = Color(0xFFE3ECE8)
+    val DarkBg = Color(0xFF07110E)
+    val DarkSurface = Color(0xFF0E1D19)
+    val DarkSubtle = Color(0xFF152923)
+    val BarkAmber = Color(0xFFD97706)
+    val BorderLight = Color(0xFFD1DFD9)
+    val BorderDark = Color(0xFF213C34)
+    val TextLight = Color(0xFF0A1F1A)
+    val TextMutedLight = Color(0xFF47635B)
+    val TextDark = Color(0xFFECF7F3)
+    val TextMutedDark = Color(0xFF96B8AE)
+    val HeroStart = Color(0xFF093B30)
+    val HeroEnd = Color(0xFF11765B)
+    val EmeraldGlow = Color(0xFF10B981)
+    val ProGold = Color(0xFFD98A16)
+    val ProGoldContainer = Color(0xFFFEF3C7)
 }
 
 private val LightColors = lightColorScheme(
     primary = TreequillColors.ForestDark,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD7EADF),
+    primaryContainer = Color(0xFFCFF3E6),
     onPrimaryContainer = TreequillColors.ForestDark,
     secondary = TreequillColors.ForestAccent,
     onSecondary = Color.White,
@@ -56,21 +60,21 @@ private val LightColors = lightColorScheme(
     surfaceVariant = TreequillColors.PaperSubtle,
     onSurfaceVariant = TreequillColors.TextMutedLight,
     outline = TreequillColors.BorderLight,
-    error = Color(0xFFB3261E),
+    error = Color(0xFFDC2626),
     onError = Color.White
 )
 
 private val DarkColors = darkColorScheme(
     primary = TreequillColors.LeafSoft,
-    onPrimary = Color(0xFF0A170F),
-    primaryContainer = TreequillColors.ForestDark,
+    onPrimary = Color(0xFF052019),
+    primaryContainer = Color(0xFF114638),
     onPrimaryContainer = TreequillColors.LeafMint,
     secondary = TreequillColors.LeafMint,
-    onSecondary = Color(0xFF0A170F),
+    onSecondary = Color(0xFF052019),
     secondaryContainer = TreequillColors.DarkSubtle,
     onSecondaryContainer = TreequillColors.TextDark,
-    tertiary = Color(0xFFE09F7D),
-    onTertiary = Color(0xFF27130B),
+    tertiary = Color(0xFFFBBF24),
+    onTertiary = Color(0xFF2B1902),
     background = TreequillColors.DarkBg,
     onBackground = TreequillColors.TextDark,
     surface = TreequillColors.DarkSurface,
@@ -78,25 +82,28 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = TreequillColors.DarkSubtle,
     onSurfaceVariant = TreequillColors.TextMutedDark,
     outline = TreequillColors.BorderDark,
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410)
+    error = Color(0xFFFCA5A5),
+    onError = Color(0xFF5C1111)
 )
 
+// Clean modern geometric Android sans-serif hierarchy (distinct from web editorial serif)
 private val TreequillTypography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
-        lineHeight = 28.sp
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 24.sp

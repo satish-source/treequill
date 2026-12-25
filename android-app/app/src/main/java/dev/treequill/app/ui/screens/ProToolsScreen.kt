@@ -83,16 +83,27 @@ import dev.treequill.app.core.PdfAndExportHelper
 import dev.treequill.app.core.ProToolkitHelpers
 import dev.treequill.app.core.SafeErrors
 import dev.treequill.app.core.Validation
+import dev.treequill.app.data.AdminOverviewDto
+import dev.treequill.app.data.CommunityFeedEventDto
+import dev.treequill.app.data.ContentReportDto
 import dev.treequill.app.data.LeaderboardEntryDto
+import dev.treequill.app.data.OrgAnalyticsDto
+import dev.treequill.app.data.OrgChallengeDto
+import dev.treequill.app.data.OrgMemberDto
+import dev.treequill.app.data.OrganizationSummaryDto
+import dev.treequill.app.data.PartnerOrgDto
 import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.ReminderType
 import dev.treequill.app.data.SpeciesDto
+import dev.treequill.app.data.SponsorProjectDto
 import dev.treequill.app.data.TreequillRepository
 import dev.treequill.app.data.WorkspaceUiState
 import dev.treequill.app.ui.components.PlanTierBadge
 import dev.treequill.app.ui.components.StatusPill
 import dev.treequill.app.ui.theme.TreequillColors
 import dev.treequill.app.work.ReminderNotificationWorker
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -100,10 +111,15 @@ import java.util.Locale
 
 enum class ProToolsSection(val label: String) {
     TOOLKIT("Pro Kit"),
+    COMMUNITY("Community"),
+    TEAMS("Teams"),
+    VERIFY("Verify"),
+    SPONSOR("Sponsor"),
+    GUIDES("Guides & 5-Yr"),
     ANALYTICS("Analytics"),
     CERTIFICATES("Certificates"),
     CARE("Reminders"),
-    COMMUNITY("Leaderboard")
+    ADMIN("Admin")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,6 +130,7 @@ fun ProToolsScreen(
     initialSection: ProToolsSection = ProToolsSection.TOOLKIT,
     onPlantWithSpecies: (SpeciesDto) -> Unit,
     onPlantAtCoordinate: (Double, Double) -> Unit,
+    onOpenPlans: () -> Unit,
     onFeedback: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -148,10 +165,37 @@ fun ProToolsScreen(
     var recurrenceText by remember { mutableStateOf("14") }
     var savingReminder by remember { mutableStateOf(false) }
 
-    // Community Leaderboard state
+    // Community feed & leaderboard state
+    var feedMode by remember { mutableStateOf("feed") }
+    var feedFilter by remember { mutableStateOf("all") }
+    var communityFeed by remember { mutableStateOf<List<CommunityFeedEventDto>>(emptyList()) }
     var leaderboard by remember { mutableStateOf<List<LeaderboardEntryDto>>(emptyList()) }
-    var loadingLeaderboard by remember { mutableStateOf(false) }
-    var leaderboardLoadedOnce by remember { mutableStateOf(false) }
+    var loadingCommunity by remember { mutableStateOf(false) }
+    var communityLoadedOnce by remember { mutableStateOf(false) }
+
+    // Teams / Organizations state
+    var orgs by remember { mutableStateOf<List<OrganizationSummaryDto>>(emptyList()) }
+    var selectedOrgId by remember { mutableStateOf<String?>(null) }
+    var orgMembers by remember { mutableStateOf<List<OrgMemberDto>>(emptyList()) }
+    var orgChallenges by remember { mutableStateOf<List<OrgChallengeDto>>(emptyList()) }
+    var orgAnalytics by remember { mutableStateOf<OrgAnalyticsDto?>(null) }
+    var loadingOrgs by remember { mutableStateOf(false) }
+    var orgsLoadedOnce by remember { mutableStateOf(false) }
+
+    // Verify lookup prefill
+    var verifyPrefill by remember { mutableStateOf("") }
+
+    // Sponsor projects state
+    var sponsorProjects by remember { mutableStateOf<List<SponsorProjectDto>>(emptyList()) }
+    var loadingSponsors by remember { mutableStateOf(false) }
+    var sponsorsLoadedOnce by remember { mutableStateOf(false) }
+
+    // Admin state
+    var adminOverview by remember { mutableStateOf<AdminOverviewDto?>(null) }
+    var adminReports by remember { mutableStateOf<List<ContentReportDto>>(emptyList()) }
+    var adminPartners by remember { mutableStateOf<List<PartnerOrgDto>>(emptyList()) }
+    var loadingAdmin by remember { mutableStateOf(false) }
+    var adminLoadedOnce by remember { mutableStateOf(false) }
 
     val locPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -179,12 +223,77 @@ fun ProToolsScreen(
         )
     }
 
+    suspend fun refreshCommunityData() {
+        loadingCommunity = true
+        coroutineScope {
+            val fDef = async { runCatching { repository.api.fetchCommunityGrowthFeed(24, 0) }.getOrDefault(emptyList()) }
+            val lDef = async { runCatching { repository.api.fetchPublicLeaderboard(25, 0) }.getOrDefault(emptyList()) }
+            communityFeed = fDef.await()
+            leaderboard = lDef.await()
+        }
+        communityLoadedOnce = true
+        loadingCommunity = false
+    }
+
+    suspend fun refreshOrgDetails(orgId: String) {
+        coroutineScope {
+            val mDef = async { runCatching { repository.api.fetchOrgMembers(orgId) }.getOrDefault(emptyList()) }
+            val cDef = async { runCatching { repository.api.fetchOrgChallenges(orgId) }.getOrDefault(emptyList()) }
+            val aDef = async { runCatching { repository.api.fetchOrgAnalytics(orgId) }.getOrNull() }
+            orgMembers = mDef.await()
+            orgChallenges = cDef.await()
+            orgAnalytics = aDef.await()
+        }
+    }
+
+    suspend fun refreshOrgsData() {
+        val uid = state.session?.userId ?: return
+        loadingOrgs = true
+        orgs = runCatching { repository.api.fetchMyOrganizations(uid) }.getOrDefault(emptyList())
+        if (orgs.isNotEmpty() && selectedOrgId !in orgs.map { it.id }) {
+            selectedOrgId = orgs.first().id
+        }
+        selectedOrgId?.let { refreshOrgDetails(it) }
+        orgsLoadedOnce = true
+        loadingOrgs = false
+    }
+
+    suspend fun refreshSponsorData() {
+        loadingSponsors = true
+        sponsorProjects = runCatching { repository.api.fetchSponsorProjects() }.getOrDefault(emptyList())
+        sponsorsLoadedOnce = true
+        loadingSponsors = false
+    }
+
+    suspend fun refreshAdminData() {
+        loadingAdmin = true
+        coroutineScope {
+            val oDef = async { runCatching { repository.api.fetchAdminOverview() }.getOrNull() }
+            val rDef = async { runCatching { repository.api.fetchContentReports() }.getOrDefault(emptyList()) }
+            val pDef = async { runCatching { repository.api.fetchPartnerApplications() }.getOrDefault(emptyList()) }
+            adminOverview = oDef.await()
+            adminReports = rDef.await()
+            adminPartners = pDef.await()
+        }
+        adminLoadedOnce = true
+        loadingAdmin = false
+    }
+
     LaunchedEffect(section) {
-        if (section == ProToolsSection.COMMUNITY && !leaderboardLoadedOnce && !state.isOffline) {
-            loadingLeaderboard = true
-            leaderboard = runCatching { repository.api.fetchPublicLeaderboard(25, 0) }.getOrDefault(emptyList())
-            leaderboardLoadedOnce = true
-            loadingLeaderboard = false
+        if (state.isOffline) return@LaunchedEffect
+        when (section) {
+            ProToolsSection.COMMUNITY -> if (!communityLoadedOnce) refreshCommunityData()
+            ProToolsSection.TEAMS -> if (!orgsLoadedOnce) refreshOrgsData()
+            ProToolsSection.SPONSOR -> if (!sponsorsLoadedOnce) refreshSponsorData()
+            ProToolsSection.ADMIN -> if (!adminLoadedOnce && state.profile?.role == "admin") refreshAdminData()
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(selectedOrgId) {
+        val oid = selectedOrgId
+        if (!state.isOffline && oid != null && section == ProToolsSection.TEAMS) {
+            refreshOrgDetails(oid)
         }
     }
 
@@ -203,8 +312,8 @@ fun ProToolsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pro Field Toolkit", style = MaterialTheme.typography.headlineMedium)
-                        PlanTierBadge(plan = state.effectivePlan)
+                        Text("Explore & Pro Toolkit", style = MaterialTheme.typography.headlineMedium)
+                        PlanTierBadge(plan = state.effectivePlan, onClick = onOpenPlans)
                     }
                     Text(
                         "Field planning, GIS exports, analytics, certificates & community",
@@ -217,8 +326,10 @@ fun ProToolsScreen(
 
         // Segmented pill strip
         item {
+            val isAdmin = state.profile?.role == "admin"
+            val visibleSections = ProToolsSection.entries.filter { it != ProToolsSection.ADMIN || isAdmin }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ProToolsSection.entries) { item ->
+                items(visibleSections) { item ->
                     FilterChip(
                         selected = section == item,
                         onClick = { section = item },
@@ -909,135 +1020,82 @@ fun ProToolsScreen(
             }
 
             ProToolsSection.COMMUNITY -> {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Outlined.Leaderboard, contentDescription = null, tint = TreequillColors.ProGold)
-                                Column {
-                                    Text("Global Stewards Leaderboard", style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        "Ranked by photo-verified living trees",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (!state.isOffline) {
-                                        loadingLeaderboard = true
-                                        scope.launch {
-                                            leaderboard = runCatching { repository.api.fetchPublicLeaderboard(25, 0) }
-                                                .getOrDefault(emptyList())
-                                            loadingLeaderboard = false
-                                        }
-                                    }
-                                }
-                            ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh leaderboard")
-                            }
-                        }
+                communityFeedAndLeaderboardItems(
+                    isOffline = state.isOffline,
+                    loading = loadingCommunity,
+                    feed = communityFeed,
+                    leaderboard = leaderboard,
+                    feedMode = feedMode,
+                    feedFilter = feedFilter,
+                    onChangeMode = { feedMode = it },
+                    onChangeFilter = { feedFilter = it },
+                    onRefresh = { scope.launch { refreshCommunityData() } },
+                    onInspectPlanting = { plantingId ->
+                        verifyPrefill = plantingId
+                        section = ProToolsSection.VERIFY
                     }
-                }
+                )
+            }
 
-                if (loadingLeaderboard) {
-                    item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                } else if (leaderboard.isEmpty()) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Text(
-                                text = if (state.isOffline) {
-                                    "Connect online to view public planters leaderboard."
-                                } else {
-                                    "No public steward profiles ranked yet. Enable Public Steward Profile in Profile to lead the board!"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp)
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(leaderboard) { index, entry ->
-                        val rankColor = when (index) {
-                            0 -> Color(0xFFD99B26)
-                            1 -> Color(0xFF7B8794)
-                            2 -> Color(0xFFB86B35)
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(rankColor),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (index == 0) {
-                                        Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    } else {
-                                        Text(
-                                            text = "#${index + 1}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (index < 3) Color.White else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = entry.displayName?.takeIf { it.isNotBlank() } ?: "@${entry.username}",
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Text(
-                                        text = listOfNotNull(
-                                            "@${entry.username}",
-                                            entry.location?.takeIf { it.isNotBlank() },
-                                            "${entry.uniqueSpecies} sp."
-                                        ).joinToString(" • "),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                StatusPill(
-                                    label = "${entry.totalTrees} trees",
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
+            ProToolsSection.TEAMS -> {
+                item {
+                    TeamsAndOrgsPanel(
+                        state = state,
+                        repository = repository,
+                        orgs = orgs,
+                        selectedOrgId = selectedOrgId,
+                        members = orgMembers,
+                        challenges = orgChallenges,
+                        analytics = orgAnalytics,
+                        loading = loadingOrgs,
+                        onSelectOrg = { selectedOrgId = it },
+                        onRefreshOrgs = { scope.launch { refreshOrgsData() } },
+                        onReloadDetails = { oid -> scope.launch { refreshOrgDetails(oid) } },
+                        onFeedback = onFeedback
+                    )
+                }
+            }
+
+            ProToolsSection.VERIFY -> {
+                item {
+                    VerifyCertificateOrTreePanel(
+                        repository = repository,
+                        isOffline = state.isOffline,
+                        initialLookupInput = verifyPrefill,
+                        onFeedback = onFeedback
+                    )
+                }
+            }
+
+            ProToolsSection.SPONSOR -> {
+                item {
+                    SponsorMarketplacePanel(
+                        state = state,
+                        repository = repository,
+                        projects = sponsorProjects,
+                        loading = loadingSponsors,
+                        onRefresh = { scope.launch { refreshSponsorData() } },
+                        onFeedback = onFeedback
+                    )
+                }
+            }
+
+            ProToolsSection.GUIDES -> {
+                guidesAndNatureItems()
+            }
+
+            ProToolsSection.ADMIN -> {
+                item {
+                    AdminModerationPanel(
+                        repository = repository,
+                        overview = adminOverview,
+                        reports = adminReports,
+                        partners = adminPartners,
+                        loading = loadingAdmin,
+                        isOffline = state.isOffline,
+                        onRefresh = { scope.launch { refreshAdminData() } },
+                        onFeedback = onFeedback
+                    )
                 }
             }
         }

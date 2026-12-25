@@ -19,12 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.treequill.app.core.WebsiteContentCatalog
 import dev.treequill.app.data.PlanTier
 import dev.treequill.app.data.PlantCondition
 import dev.treequill.app.data.PlantingRecord
@@ -68,6 +74,7 @@ fun OverviewScreen(
     onOpenRecordPlanting: () -> Unit,
     onOpenPlantingDetail: (PlantingRecord) -> Unit,
     onOpenProSection: (ProToolsSection) -> Unit,
+    onOpenTreesMap: () -> Unit,
     onOpenTreesTab: () -> Unit
 ) {
     val profile = state.profile
@@ -207,12 +214,54 @@ fun OverviewScreen(
             }
         }
 
-        // Quick Pro Shortcut Strip
+        // Quick Explore & Website Parity Shortcut Strip
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     QuickActionPill(
-                        label = "Pro Kit & GPS",
+                        label = "Sites Map",
+                        icon = Icons.Outlined.Map,
+                        onClick = onOpenTreesMap
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Community",
+                        icon = Icons.Outlined.Leaderboard,
+                        onClick = { onOpenProSection(ProToolsSection.COMMUNITY) }
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Teams",
+                        icon = Icons.Outlined.Groups,
+                        onClick = { onOpenProSection(ProToolsSection.TEAMS) }
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Verify QR",
+                        icon = Icons.Outlined.QrCodeScanner,
+                        onClick = { onOpenProSection(ProToolsSection.VERIFY) }
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Guides & 5-Yr",
+                        icon = Icons.Outlined.MenuBook,
+                        onClick = { onOpenProSection(ProToolsSection.GUIDES) }
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Sponsor",
+                        icon = Icons.Outlined.VolunteerActivism,
+                        onClick = { onOpenProSection(ProToolsSection.SPONSOR) }
+                    )
+                }
+                item {
+                    QuickActionPill(
+                        label = "Pro Kit",
                         icon = Icons.Outlined.AutoAwesome,
                         onClick = { onOpenProSection(ProToolsSection.TOOLKIT) }
                     )
@@ -231,11 +280,33 @@ fun OverviewScreen(
                         onClick = { onOpenProSection(ProToolsSection.CARE) }
                     )
                 }
-                item {
-                    QuickActionPill(
-                        label = "Leaderboard",
-                        icon = Icons.Outlined.Leaderboard,
-                        onClick = { onOpenProSection(ProToolsSection.COMMUNITY) }
+            }
+        }
+
+        // Daily Nature Stewardship Reflection
+        item {
+            val morals = WebsiteContentCatalog.natureMoralThoughts
+            val dayIdx = (java.time.LocalDate.now().dayOfYear) % morals.size
+            val dailyMoral = morals[dayIdx]
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "NATURE THOUGHT • ${dailyMoral.theme.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        text = "“${dailyMoral.quote}”",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = dailyMoral.reflection,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -470,6 +541,7 @@ private fun PreviewOverviewScreen() {
             onOpenRecordPlanting = {},
             onOpenPlantingDetail = {},
             onOpenProSection = {},
+            onOpenTreesMap = {},
             onOpenTreesTab = {}
         )
     }

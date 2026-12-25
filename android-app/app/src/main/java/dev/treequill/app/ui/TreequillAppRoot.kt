@@ -94,6 +94,7 @@ fun TreequillAppRoot(
     var themeMode by remember { mutableStateOf(container.sessionStore.getThemeMode()) }
     var activeTab by remember { mutableStateOf(BottomTab.HOME) }
     var proToolsSection by remember { mutableStateOf(ProToolsSection.TOOLKIT) }
+    var treesMapMode by remember { mutableStateOf(false) }
     var authErrorBanner by remember { mutableStateOf<String?>(null) }
     var isExchangingOAuth by remember { mutableStateOf(false) }
     var lastHandledOAuth by remember { mutableStateOf<ParsedOAuthRedirect?>(null) }
@@ -293,6 +294,7 @@ fun TreequillAppRoot(
                     rightItems = rightNav,
                     selectedId = activeTab.id,
                     onSelect = { targetId ->
+                        if (targetId == BottomTab.TREES.id) treesMapMode = false
                         activeTab = BottomTab.entries.firstOrNull { it.id == targetId } ?: BottomTab.HOME
                     },
                     onCenterPlantClick = {
@@ -338,12 +340,20 @@ fun TreequillAppRoot(
                             proToolsSection = targetSection
                             activeTab = BottomTab.TOOLS
                         },
-                        onOpenTreesTab = { activeTab = BottomTab.TREES }
+                        onOpenTreesMap = {
+                            treesMapMode = true
+                            activeTab = BottomTab.TREES
+                        },
+                        onOpenTreesTab = {
+                            treesMapMode = false
+                            activeTab = BottomTab.TREES
+                        }
                     )
 
                     BottomTab.TREES -> PlantingsScreen(
                         state = state,
                         repository = container.repository,
+                        initialMapMode = treesMapMode,
                         onSyncNow = {
                             scope.launch {
                                 val count = container.repository.syncPendingQueue()
@@ -389,6 +399,7 @@ fun TreequillAppRoot(
                             prefillCoord = lat to lng
                             showRecordDialog = true
                         },
+                        onOpenPlans = { showPlansDialog = true },
                         onFeedback = { msg ->
                             scope.launch { snackbarHostState.showSnackbar(msg) }
                         }
