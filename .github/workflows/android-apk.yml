@@ -14,6 +14,18 @@ jobs:
     defaults:
       run:
         working-directory: android-app
+    env:
+      PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
+      PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
+      PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
+      PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
+      PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
+      PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
+      PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
+      PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
+      PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
+      PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
+      PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,33 +42,9 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Run Kotlin unit tests
-        env:
-          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
-          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
-          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
-          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
-          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
-          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
-        env:
-          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
-          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
-          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
-          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
-          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
-          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload Treequill Debug APK
@@ -64,33 +52,25 @@ jobs:
         with:
           name: Treequill-Android-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
       - name: Build Signed Release APK & Play Store AAB (if keystore configured)
         id: release_build
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || vars.PUBLIC_SUPABASE_ANON_KEY }}
-          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://treequill.pages.dev' }}
-          PUBLIC_STRIPE_PRO_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_PRO_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_PRO_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_MONTHLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_MONTHLY_LINK || '' }}
-          PUBLIC_STRIPE_TEAM_YEARLY_LINK: ${{ vars.PUBLIC_STRIPE_TEAM_YEARLY_LINK || '' }}
-          PUBLIC_STRIPE_PORTAL_URL: ${{ vars.PUBLIC_STRIPE_PORTAL_URL || '' }}
-          PUBLIC_RAZORPAY_ENABLED: ${{ vars.PUBLIC_RAZORPAY_ENABLED || 'false' }}
-          PUBLIC_RAZORPAY_PRO_LINK: ${{ vars.PUBLIC_RAZORPAY_PRO_LINK || '' }}
-          PUBLIC_RAZORPAY_TEAM_LINK: ${{ vars.PUBLIC_RAZORPAY_TEAM_LINK || '' }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.jks
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$RELEASE_KEYSTORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ]; then
+            trap 'rm -f app/release.jks' EXIT
+            export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.jks
             RELEASE_KEYSTORE_PATH=release.jks gradle assembleRelease bundleRelease --no-daemon
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Skipping signed release build (ANDROID_KEYSTORE_BASE64 secret not set)."
+            echo "Skipping signed release build (keystore secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_ALIAS not all set)."
             echo "built=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -102,3 +82,4 @@ jobs:
           path: |
             android-app/app/build/outputs/apk/release/app-release.apk
             android-app/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
