@@ -1,5 +1,9 @@
 name: Treequill Android APK
 
+permissions:
+  contents: read
+  checks: write
+
 on:
   workflow_dispatch:
   push:
@@ -43,7 +47,74 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Run Kotlin unit tests
-        run: gradle testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-unit-test.log"
+
+      - name: Publish unit test or compile diagnostics on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            function redact(s) {
+              return String(s || '')
+                .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, '[REDACTED_JWT]')
+                .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]');
+            }
+
+            const logPath = path.join(process.env.RUNNER_TEMP || '/tmp', 'gradle-unit-test.log');
+            let logText = '';
+            try {
+              logText = fs.readFileSync(logPath, 'utf8');
+            } catch (e) {
+              logText = `Log missing: ${e.message}`;
+            }
+
+            const xmlDir = path.join(process.env.GITHUB_WORKSPACE || '.', 'android-app/app/build/test-results/testDebugUnitTest');
+            const failedTests = [];
+            try {
+              for (const file of fs.readdirSync(xmlDir)) {
+                if (!file.endsWith('.xml')) continue;
+                const xml = fs.readFileSync(path.join(xmlDir, file), 'utf8');
+                const matches = xml.match(/<testcase\b[^>]*>[\s\S]*?<\/testcase>/g) || [];
+                for (const tc of matches) {
+                  if (/<failure\b|<error\b/.test(tc)) {
+                    failedTests.push(`### ${file}\n\`\`\`xml\n${tc.slice(0, 4000)}\n\`\`\``);
+                  }
+                }
+              }
+            } catch (_) {}
+
+            const errorLines = logText
+              .split(/\r?\n/)
+              .filter(line => /^(e:|FAILURE:|Execution failed|\* What went wrong:|> Task :)/.test(line))
+              .slice(-80)
+              .join('\n');
+            const tail = logText.split(/\r?\n/).slice(-120).join('\n');
+
+            const body = redact([
+              failedTests.length ? `## Failed Test Cases (${failedTests.length})\n${failedTests.join('\n\n')}` : '## No JUnit failure XMLs (likely compilation or Gradle error)',
+              `## Key Gradle Lines\n\`\`\`\n${errorLines}\n\`\`\``,
+              `## Last 120 Log Lines\n\`\`\`\n${tail}\n\`\`\``
+            ].join('\n\n')).slice(0, 62000);
+
+            await github.rest.checks.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: 'Kotlin Test Diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: {
+                title: 'Gradle testDebugUnitTest failure details',
+                summary: failedTests.length ? `${failedTests.length} JUnit test failure(s) captured.` : 'Build or compilation error captured from Gradle log.',
+                text: body
+              }
+            });
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
