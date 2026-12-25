@@ -313,11 +313,15 @@ class SupabaseClient(
         return refreshSessionLocked()
     }
 
-    private suspend fun refreshSessionLocked(): StoredAuthSession = refreshMutex.withLock {
+    private suspend fun refreshSessionLocked(failedAccessToken: String? = null): StoredAuthSession = refreshMutex.withLock {
         val current = sessionStore.getSession()
             ?: throw BackendApiException("Session missing", statusCode = 401)
         val nowSec = System.currentTimeMillis() / 1000L
-        if (current.expiresAtEpochSec > nowSec + 45L) {
+        // Refresh unconditionally if the token that just failed with 401 is still active locally
+        // (handles clock skew, revoked tokens, and stale test JWTs), while skipping duplicate
+        // refreshes if a concurrent coroutine already rotated it.
+        val tokenStillFailed = failedAccessToken != null && current.accessToken == failedAccessToken
+        if (!tokenStillFailed && current.expiresAtEpochSec > nowSec + 45L) {
             return@withLock current
         }
         val cfg = requireConfig()
@@ -535,7 +539,7 @@ class SupabaseClient(
             attempt(session.accessToken)
         } catch (ex: BackendApiException) {
             if (ex.statusCode == 401) {
-                session = refreshSessionLocked()
+                session = refreshSessionLocked(failedAccessToken = session.accessToken)
                 attempt(session.accessToken)
             } else {
                 throw ex
@@ -980,7 +984,7 @@ class SupabaseClient(
             executeRaw(buildReq(session.accessToken))
         } catch (ex: BackendApiException) {
             if (ex.statusCode == 401) {
-                session = refreshSessionLocked()
+                session = refreshSessionLocked(failedAccessToken = session.accessToken)
                 executeRaw(buildReq(session.accessToken))
             } else {
                 throw ex
