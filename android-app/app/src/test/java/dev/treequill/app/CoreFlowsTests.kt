@@ -35,7 +35,7 @@ class CoreFlowsTests {
         initialVerifier: String? = null
     ) : AuthSessionStorage {
         var current: StoredAuthSession? = initialSession
-        var pkceVerifier: String? = initialVerifier
+        private var verifierValue: String? = initialVerifier
 
         override fun getSession(): StoredAuthSession? = current
         override fun saveSession(session: StoredAuthSession) {
@@ -43,18 +43,18 @@ class CoreFlowsTests {
         }
         override fun clearSession() {
             current = null
-            pkceVerifier = null
+            verifierValue = null
         }
         override fun savePkceVerifier(verifier: String) {
-            pkceVerifier = verifier
+            verifierValue = verifier
         }
-        override fun getPkceVerifier(): String? = pkceVerifier
+        override fun getPkceVerifier(): String? = verifierValue
         override fun clearPkceVerifier() {
-            pkceVerifier = null
+            verifierValue = null
         }
         override fun consumePkceVerifier(): String? {
-            val v = pkceVerifier
-            pkceVerifier = null
+            val v = verifierValue
+            verifierValue = null
             return v
         }
     }
@@ -125,7 +125,7 @@ class CoreFlowsTests {
         )
         val oauthSess = client.exchangeOAuthCode("auth-code-999")
         assertEquals("uid-oauth", oauthSess.userId)
-        assertNull(storage.pkceVerifier)
+        assertNull(storage.getPkceVerifier())
 
         // 3. Expired token returns 401 -> client refreshes automatically & retries original request
         val futureEpoch = (System.currentTimeMillis() / 1000L) + 300L
